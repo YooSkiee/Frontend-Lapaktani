@@ -13,6 +13,7 @@ import ProductDetail from './pages/ProductDetail';
 import ManageProducts from './pages/ManageProducts';
 import FarmerRoute from './components/FarmerRoute';
 import Orders from './pages/Orders';
+import EditProduct from './pages/EditProduct';
 function ProtectedRoute({ children }) {
   const token = localStorage.getItem('token');
   if (!token) {
@@ -67,6 +68,7 @@ export default function App() {
         </ProtectedRoute>} />
 
         <Route path="/manage-products" element={<ManageProducts />} />
+        <Route path="/edit-product/:id" element={<EditProduct />} />
         {/* 👆 AKHIR RUTE KETAT 👆 */}
         <Route path="/orders" element={<Orders />} />
 

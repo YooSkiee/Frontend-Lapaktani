@@ -11,6 +11,10 @@ export default function EditProduct() {
     const [categoryId, setCategoryId] = useState('1');
     const [description, setDescription] = useState('');
     const [price, setPrice] = useState('');
+    
+    // 👇 STATE BARU: Untuk menyimpan satuan (Default: kg)
+    const [unit, setUnit] = useState('kg'); 
+    
     const [stock, setStock] = useState('');
     const [image, setImage] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -27,6 +31,10 @@ export default function EditProduct() {
                     setCategoryId(product.category_id);
                     setDescription(product.description);
                     setPrice(product.price);
+                    
+                    // 👇 TAMBAHAN BARU: Tarik data satuan lama (kalau kosong, otomatis 'kg')
+                    setUnit(product.unit || 'kg'); 
+                    
                     setStock(product.stock);
                 }
             })
@@ -42,6 +50,10 @@ export default function EditProduct() {
         formData.append('name', name);
         formData.append('description', description);
         formData.append('price', price);
+        
+        // 👇 TAMBAHAN BARU: Masukkan satuan ke karung data untuk di-update
+        formData.append('unit', unit); 
+        
         formData.append('stock', stock);
         
         // Hanya kirim gambar jika pengguna memilih gambar baru
@@ -63,8 +75,8 @@ export default function EditProduct() {
             const data = await response.json();
 
             if (response.ok && data.success) {
-                alert('Produk berhasil diperbarui!');
-                navigate('/');
+                alert('✨ Produk berhasil diperbarui!');
+                navigate(-1); // Kembali ke halaman sebelumnya (Manajemen Etalase)
             } else {
                 alert('Gagal memperbarui produk: ' + (data.message || 'Data tidak valid'));
             }
@@ -83,7 +95,8 @@ export default function EditProduct() {
                         <h2 className="text-2xl font-bold text-gray-800">Edit Produk</h2>
                         <p className="text-sm text-gray-500 mt-1">Perbarui detail hasil panen Anda.</p>
                     </div>
-                    <Link to="/" className="text-sm font-semibold text-gray-500 hover:text-gray-800 transition-colors">Batal</Link>
+                    {/* Tombol batal diubah agar kembali ke halaman sebelumnya dengan aman */}
+                    <button onClick={() => navigate(-1)} className="text-sm font-semibold text-gray-500 hover:text-gray-800 transition-colors">Batal</button>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
@@ -116,11 +129,23 @@ export default function EditProduct() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
+                        {/* 👇 TAMBAHAN BARU: Kotak Harga digabung dengan Satuan 👇 */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Harga (Rp)</label>
-                            <input type="number" className="w-full p-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-yellow-500"
-                                value={price} onChange={(e) => setPrice(e.target.value)} required />
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Harga & Satuan</label>
+                            <div className="flex gap-2">
+                                <input type="number" className="w-2/3 p-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-yellow-500"
+                                    value={price} onChange={(e) => setPrice(e.target.value)} required />
+                                <select className="w-1/3 p-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-yellow-500 bg-white"
+                                    value={unit} onChange={(e) => setUnit(e.target.value)}>
+                                    <option value="kg">/ kg</option>
+                                    <option value="ikat">/ ikat</option>
+                                    <option value="gram">/ 100 gram</option>
+                                    <option value="pcs">/ pcs</option>
+                                    <option value="pack">/ pack</option>
+                                </select>
+                            </div>
                         </div>
+                        
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">Stok Tersedia</label>
                             <input type="number" className="w-full p-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-yellow-500"

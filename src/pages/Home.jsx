@@ -4,8 +4,6 @@ import { useNavigate, Link } from 'react-router-dom';
 export default function Home() {
     const [products, setProducts] = useState([]);
     const [activeCategory, setActiveCategory] = useState('Semua');
-    
-    // 👇 STATE BARU: Untuk menyimpan teks pencarian
     const [searchQuery, setSearchQuery] = useState(''); 
     
     const navigate = useNavigate();
@@ -81,7 +79,6 @@ export default function Home() {
                             >
                                 Pesanan Masuk
                             </Link>
-                            {/* Rute ini sudah diperbaiki menjadi /manage-products */}
                             <Link 
                                 to="/manage-products"
                                 className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors shadow-sm flex items-center gap-2 text-sm"
@@ -120,7 +117,7 @@ export default function Home() {
                         <p className="text-gray-500 mt-2 text-sm">Pilih bahan pangan segar langsung dari petaninya.</p>
                     </div>
 
-                    {/* 👇 BAGIAN BARU: Input Search Bar 👇 */}
+                    {/* Input Search Bar */}
                     <div className="w-full md:w-1/3 relative">
                         <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
                             🔍
@@ -157,8 +154,7 @@ export default function Home() {
                     {filteredProducts.map(product => (
                         <div key={product.id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow flex flex-col group">
                             
-                            {/* Tempat Foto Produk */}
-                            <div className="h-48 bg-gray-100 flex items-center justify-center border-b border-gray-100 overflow-hidden relative">
+                            <Link to={`/product/${product.id}`} className="block w-full aspect-square bg-gray-100 relative overflow-hidden border-b border-gray-100 cursor-pointer">
                                 {product.image ? (
                                     <img 
                                         src={`http://127.0.0.1:8000/storage/${product.image}`} 
@@ -166,9 +162,11 @@ export default function Home() {
                                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
                                 ) : (
-                                    <span className="text-gray-400 text-sm font-medium">Tanpa Foto</span>
+                                    <div className="w-full h-full flex items-center justify-center">
+                                        <span className="text-gray-400 text-sm font-medium">Tanpa Foto</span>
+                                    </div>
                                 )}
-                            </div>
+                            </Link>
                             
                             {/* Detail Produk */}
                             <div className="p-5 flex-1 flex flex-col">
@@ -186,28 +184,30 @@ export default function Home() {
                                     {product.description}
                                 </p>
                                 
-                                {/* Bagian Bawah: Harga, Nama Petani, dan Tombol Hapus */}
-                                <div className="mt-auto border-t border-gray-100 pt-4 flex justify-between items-end">
+                                {/* Bagian Bawah: Harga & Tombol */}
+                                <div className="mt-auto border-t border-gray-100 pt-4 flex flex-col gap-3">
                                     <div>
-                                        <div className="text-xl font-bold text-green-600 mb-1">
-                                            Rp {product.price.toLocaleString('id-ID')}
+                                        <div className="text-lg font-bold text-green-600 flex items-baseline gap-1 whitespace-nowrap">
+                                            <span>Rp {product.price.toLocaleString('id-ID')}</span>
+                                            <span className="text-xs text-gray-500 font-normal">/ {product.unit || 'kg'}</span>
                                         </div>
-                                        <div className="text-xs text-gray-400 font-medium">
+                                        <div className="text-xs text-gray-400 font-medium mt-1">
                                             Petani: <span className="text-gray-600">{product.farmer?.name}</span>
                                         </div>
                                     </div>
 
+                                    {/* Tombol Aksi Petani */}
                                     {user?.id == product.farmer_id && (
-                                        <div className="flex gap-2">
+                                        <div className="flex gap-2 w-full pt-2 border-t border-dashed border-gray-100">
                                             <Link 
                                                 to={`/edit-product/${product.id}`}
-                                                className="text-xs bg-yellow-50 hover:bg-yellow-100 text-yellow-600 font-semibold px-3 py-2 rounded-lg border border-yellow-100 transition-colors"
+                                                className="flex-1 text-center text-xs bg-yellow-50 hover:bg-yellow-100 text-yellow-600 font-semibold px-3 py-2 rounded-lg border border-yellow-100 transition-colors"
                                             >
                                                 Edit
                                             </Link>
                                             <button 
                                                 onClick={() => handleDelete(product.id)}
-                                                className="text-xs bg-red-50 hover:bg-red-100 text-red-600 font-semibold px-3 py-2 rounded-lg border border-red-100 transition-colors"
+                                                className="flex-1 text-center text-xs bg-red-50 hover:bg-red-100 text-red-600 font-semibold px-3 py-2 rounded-lg border border-red-100 transition-colors"
                                             >
                                                 Hapus
                                             </button>

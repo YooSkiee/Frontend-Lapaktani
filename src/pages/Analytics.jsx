@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 
 export default function Analytics() {
     const [stats, setStats] = useState({
@@ -33,45 +34,65 @@ export default function Analytics() {
         fetchAnalytics();
     }, [token]);
 
-    if (loading) return <div className="min-h-screen flex items-center justify-center font-bold text-purple-600">Memuat Data Statistik...</div>;
+    if (loading) return <div className="min-h-screen flex items-center justify-center font-bold text-green-600">Memuat Data Statistik...</div>;
 
     return (
         <div className="min-h-screen bg-gray-50 py-10 px-4">
-            <div className="max-w-6xl mx-auto space-y-8">
+            <div className="max-w-6xl mx-auto space-y-6">
+                
+                {/* Tombol Kembali */}
+                <Link to="/" className="inline-flex items-center text-sm font-semibold text-gray-500 hover:text-green-600 transition-colors">
+                    ← Kembali ke Beranda
+                </Link>
+
                 <div>
                     <h1 className="text-3xl font-bold text-gray-900 mb-2">Statistik LapakTani 📊</h1>
                     <p className="text-gray-600">Pantau performa penjualan dan cuan yang masuk hari ini.</p>
                 </div>
 
                 {/* Deretan Kartu Statistik */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {/* Kartu Omzet */}
-                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-green-100 border-l-4 border-l-green-500">
-                        <div className="text-sm text-gray-500 font-semibold mb-1">Total Pendapatan Kutu</div>
-                        <div className="text-3xl font-bold text-gray-900">
-                            Rp {stats.total_revenue.toLocaleString('id-ID')}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+                    
+                    {/* 👇 KARTU SULTAN: Total Pendapatan (Gradient Card) 👇 */}
+                    <div className="bg-gradient-to-br from-green-500 to-emerald-700 p-6 rounded-2xl shadow-lg relative overflow-hidden text-white flex flex-col justify-center min-h-[140px]">
+                        <div className="relative z-10">
+                            <div className="text-green-100 font-medium mb-1">Total Pendapatan</div>
+                            <div className="text-4xl font-extrabold tracking-tight">
+                                {/* Dikonversi ke Number dulu agar .00 hilang dan format ribuan berfungsi */}
+                                Rp {Math.floor(Number(stats.total_revenue || 0)).toLocaleString('id-ID')}
+                            </div>
+                        </div>
+                        {/* Ikon Watermark Transparan di Background */}
+                        <div className="absolute -right-4 -bottom-6 text-8xl opacity-20 pointer-events-none select-none">
+                            💰
                         </div>
                     </div>
 
                     {/* Kartu Total Pesanan */}
-                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-blue-100 border-l-4 border-l-blue-500">
-                        <div className="text-sm text-gray-500 font-semibold mb-1">Pesanan Sukses</div>
-                        <div className="text-3xl font-bold text-gray-900">
-                            {stats.total_orders} <span className="text-lg font-medium text-gray-400">Transaksi</span>
+                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-center min-h-[140px]">
+                        <div className="flex items-center gap-3 mb-1">
+                            <span className="p-2 bg-blue-50 text-blue-600 rounded-lg">📦</span>
+                            <div className="text-sm text-gray-500 font-semibold">Pesanan Sukses</div>
+                        </div>
+                        <div className="text-3xl font-bold text-gray-900 mt-2">
+                            {stats.total_orders} <span className="text-base font-medium text-gray-400">Transaksi</span>
                         </div>
                     </div>
 
                     {/* Kartu Menunggu Pembayaran */}
-                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-yellow-100 border-l-4 border-l-yellow-500">
-                        <div className="text-sm text-gray-500 font-semibold mb-1">Menunggu Pembayaran</div>
-                        <div className="text-3xl font-bold text-gray-900">
-                            {stats.pending_orders} <span className="text-lg font-medium text-gray-400">Pesanan</span>
+                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-center min-h-[140px]">
+                        <div className="flex items-center gap-3 mb-1">
+                            <span className="p-2 bg-yellow-50 text-yellow-600 rounded-lg">⏳</span>
+                            <div className="text-sm text-gray-500 font-semibold">Menunggu Pembayaran</div>
+                        </div>
+                        <div className="text-3xl font-bold text-gray-900 mt-2">
+                            {stats.pending_orders} <span className="text-base font-medium text-gray-400">Pesanan</span>
                         </div>
                     </div>
                 </div>
 
                 {/* Tabel 5 Pesanan Terakhir */}
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden mt-8">
                     <div className="p-6 border-b border-gray-100">
                         <h2 className="text-xl font-bold text-gray-800">5 Transaksi Terakhir</h2>
                     </div>
@@ -98,17 +119,19 @@ export default function Analytics() {
                                             <td className="p-4">{order.user?.name || 'Misterius'}</td>
                                             <td className="p-4">{new Date(order.created_at).toLocaleDateString('id-ID')}</td>
                                             <td className="p-4">
-                                                <span className={`px-2 py-1 rounded text-xs font-bold uppercase
-                                                    ${order.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 
-                                                      order.status === 'dibayar' ? 'bg-blue-100 text-blue-700' : 
-                                                      order.status === 'dikirim' ? 'bg-purple-100 text-purple-700' : 
-                                                      'bg-green-100 text-green-700'}`}
+                                                {/* 👇 BADGE STATUS DIPERBAIKI (Lebih rounded dan kontras) 👇 */}
+                                                <span className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border
+                                                    ${order.status === 'pending' ? 'bg-yellow-50 text-yellow-700 border-yellow-200' : 
+                                                      order.status === 'dibayar' ? 'bg-blue-50 text-blue-700 border-blue-200' : 
+                                                      order.status === 'dikirim' ? 'bg-purple-50 text-purple-700 border-purple-200' : 
+                                                      'bg-green-50 text-green-700 border-green-200'}`}
                                                 >
                                                     {order.status}
                                                 </span>
                                             </td>
                                             <td className="p-4 text-right font-bold text-green-600">
-                                                Rp {order.total_price.toLocaleString('id-ID')}
+                                                {/* Format angka diperbaiki */}
+                                                Rp {Math.floor(Number(order.total_price || 0)).toLocaleString('id-ID')}
                                             </td>
                                         </tr>
                                     ))

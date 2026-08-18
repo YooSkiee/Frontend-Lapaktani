@@ -52,7 +52,7 @@ export default function ProductDetail() {
 
             const data = await response.json();
             if (response.ok && data.success) {
-                alert('🛒 Sayur berhasil dimasukkan ke keranjang!');
+                alert('🛒 Produk berhasil dimasukkan ke keranjang!');
                 navigate('/cart');
             } else {
                 alert('Gagal menambah ke keranjang: ' + data.message);
@@ -64,7 +64,7 @@ export default function ProductDetail() {
         }
     };
 
-    if (loading) return <div className="min-h-screen flex items-center justify-center font-bold text-green-600">Memuat Detail Sayur...</div>;
+    if (loading) return <div className="min-h-screen flex items-center justify-center font-bold text-green-600">Memuat Detail Produk...</div>;
     if (!product) return null;
 
     return (
@@ -102,7 +102,10 @@ export default function ProductDetail() {
                             <span className="text-4xl font-black text-green-600">
                                 Rp {Number(product.price).toLocaleString('id-ID')}
                             </span>
-                            <span className="text-gray-500 font-medium mb-1">/ satuan</span>
+                            {/* 👇 BAGIAN INI YANG DIUBAH WAK 👇 */}
+                            <span className="text-gray-500 font-medium mb-1">
+                                / {product.unit || 'kg'}
+                            </span>
                         </div>
 
                         <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 mb-8">
