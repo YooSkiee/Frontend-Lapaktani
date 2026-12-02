@@ -1,121 +1,194 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 
 export default function Orders() {
-    const [orders, setOrders] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const token = localStorage.getItem('token');
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const token = localStorage.getItem("token");
 
-    useEffect(() => {
-        const fetchMyOrders = async () => {
-            try {
-                const response = await fetch('http://127.0.0.1:8000/api/my-orders', {
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Accept': 'application/json'
-                    }
-                });
-                const result = await response.json();
-                if (result.success) {
-                    setOrders(result.data);
-                }
-            } catch (err) {
-                console.error("Gagal memuat riwayat pesanan:", err);
-            } finally {
-                setLoading(false);
-            }
+  useEffect(() => {
+    const fetchMyOrders = async () => {
+      try {
+        const response = await fetch(
+          "https://lapaktani-backend.wasmer.app/api/my-orders",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/json",
+            },
+          }
+        );
+        const result = await response.json();
+        if (result.success) {
+          setOrders(result.data);
+        }
+      } catch (err) {
+        console.error("Gagal memuat riwayat pesanan:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchMyOrders();
+  }, [token]);
+
+  const getStatus = (status) => {
+    switch (status) {
+      case "pending":
+        return {
+          label: "Menunggu pembayaran",
+          style: "bg-amber-50 text-amber-700 border-amber-200",
         };
+      case "dibayar":
+        return {
+          label: "Dibayar",
+          style: "bg-blue-50 text-blue-700 border-blue-200",
+        };
+      case "dikirim":
+        return {
+          label: "Dikirim",
+          style: "bg-purple-50 text-purple-700 border-purple-200",
+        };
+      default:
+        return {
+          label: status,
+          style: "bg-[#e3f1e8] text-[#0c7a46] border-[#cfe5d8]",
+        };
+    }
+  };
 
-        fetchMyOrders();
-    }, [token]);
-
-    if (loading) return <div className="min-h-screen flex items-center justify-center font-bold text-green-600">Memuat Riwayat Pesanan...</div>;
-
+  if (loading) {
     return (
-        <div className="min-h-screen bg-gray-50 py-10 px-4">
-            <div className="max-w-4xl mx-auto">
-                <div className="flex items-center justify-between mb-8">
-                    <div>
-                        <h1 className="text-3xl font-bold text-gray-900 mb-2">Riwayat Pesanan 📦</h1>
-                        <p className="text-gray-600">Pantau status pengiriman belanjaan sayurmu di sini.</p>
-                    </div>
-                    <Link to="/" className="text-green-600 font-semibold hover:text-green-700 bg-green-50 px-4 py-2 rounded-lg">
-                        Belanja Lagi
-                    </Link>
-                </div>
-
-                {orders.length === 0 ? (
-                    <div className="bg-white p-12 text-center rounded-2xl shadow-sm border border-gray-200 text-gray-500">
-                        Kamu belum pernah belanja nih. Yuk beli sayur segar sekarang!
-                    </div>
-                ) : (
-                    <div className="space-y-6">
-                        {orders.map(order => (
-                            <div key={order.id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                                {/* Header Info Pesanan */}
-                                <div className="bg-gray-50 p-4 border-b border-gray-200 flex flex-wrap justify-between items-center gap-4">
-                                    <div>
-                                        <div className="text-sm text-gray-500">
-                                            Tanggal: <span className="font-semibold text-gray-700">{new Date(order.created_at).toLocaleDateString('id-ID')}</span>
-                                        </div>
-                                        <div className="text-xs text-gray-400 mt-1">Order ID: #{order.id}</div>
-                                    </div>
-                                    <div className="flex items-center gap-4">
-                                        <span className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider
-                                            ${order.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 
-                                              order.status === 'dibayar' ? 'bg-blue-100 text-blue-700' : 
-                                              order.status === 'dikirim' ? 'bg-purple-100 text-purple-700' : 
-                                              'bg-green-100 text-green-700'}`}
-                                        >
-                                            {order.status === 'pending' ? 'Menunggu Pembayaran' : order.status}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                {/* Body - Daftar Barang */}
-                                <div className="p-6">
-                                    <div className="space-y-4">
-                                        {order.items.map(item => (
-                                            <div key={item.id} className="flex justify-between items-center text-sm border-b border-gray-100 pb-4 last:border-0 last:pb-0">
-                                                <div className="flex gap-4 items-center">
-                                                    <div className="w-12 h-12 bg-gray-100 rounded-md overflow-hidden flex-shrink-0">
-                                                        {item.product?.image ? (
-                                                            <img src={`http://127.0.0.1:8000/storage/${item.product.image}`} alt={item.product.name} className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <span className="text-[8px] text-gray-400 flex h-full items-center justify-center">No Pic</span>
-                                                        )}
-                                                    </div>
-                                                    <div>
-                                                        <div className="font-bold text-gray-800">{item.product?.name || 'Produk Dihapus'}</div>
-                                                        <div className="text-gray-500">{item.quantity} x Rp {Number(item.price).toLocaleString('id-ID')}</div>
-                                                    </div>
-                                                </div>
-                                                <div className="font-bold text-gray-700">
-                                                    Rp {(item.price * item.quantity).toLocaleString('id-ID')}
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {/* Footer - Total Harga & Tombol Nota */}
-                                <div className="bg-white p-4 border-t border-gray-100 flex justify-between items-center">
-                                    <div>
-                                        <div className="text-xs text-gray-500">Total Belanja</div>
-                                        <div className="text-lg font-bold text-green-600">Rp {order.total_price.toLocaleString('id-ID')}</div>
-                                    </div>
-                                    <Link 
-                                        to={`/invoice/${order.id}`}
-                                        className="text-sm font-semibold text-green-600 border border-green-600 hover:bg-green-50 py-2 px-4 rounded-lg transition-colors"
-                                    >
-                                        Lihat Nota Digital
-                                    </Link>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </div>
-        </div>
+      <div className="min-h-screen flex items-center justify-center text-[14px] text-[#0c7a46]">
+        Memuat riwayat pesanan...
+      </div>
     );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#f5f5f5] text-[#222]">
+      <main className="flex-1 w-full max-w-[900px] mx-auto py-8 md:py-10 px-3 md:px-4">
+        <div className="flex items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 className="text-[20px] md:text-[24px] font-semibold mb-1">
+              Riwayat Pesanan
+            </h1>
+            <p className="text-[13px] text-[#777]">
+              Pantau status pengiriman belanjaan sayurmu di sini.
+            </p>
+          </div>
+          <Link
+            to="/"
+            className="px-4 py-2 bg-white border border-[#0c7a46] text-[#0c7a46] hover:bg-[#e3f1e8] text-[13px] rounded-[3px] transition-colors shrink-0"
+          >
+            Belanja Lagi
+          </Link>
+        </div>
+
+        {orders.length === 0 ? (
+          <div className="bg-white p-12 text-center rounded-[3px] border border-[#ececec] text-[13px] text-[#777]">
+            Kamu belum pernah belanja nih. Yuk beli sayur segar sekarang!
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {orders.map((order) => {
+              const statusInfo = getStatus(order.status);
+
+              return (
+                <div
+                  key={order.id}
+                  className="bg-white rounded-[3px] border border-[#ececec] overflow-hidden"
+                >
+                  {/* Info pesanan */}
+                  <div className="bg-[#fafafa] px-4 md:px-5 py-3 border-b border-[#efefef] flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                      <div className="text-[13px] text-[#777]">
+                        Tanggal:{" "}
+                        <span className="text-[#222]">
+                          {new Date(order.created_at).toLocaleDateString(
+                            "id-ID"
+                          )}
+                        </span>
+                      </div>
+                      <div className="text-[12px] text-[#999] mt-0.5">
+                        Order ID: #{order.id}
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2.5 leading-6 rounded-[2px] border text-[12px] ${statusInfo.style}`}
+                    >
+                      {statusInfo.label}
+                    </span>
+                  </div>
+
+                  {/* Daftar barang */}
+                  <div className="px-4 md:px-5 py-4 divide-y divide-[#f0f0f0]">
+                    {order.items.map((item) => (
+                      <div
+                        key={item.id}
+                        className="py-3 first:pt-0 last:pb-0 flex justify-between items-center gap-3 text-[13px]"
+                      >
+                        <div className="flex gap-3 items-center min-w-0">
+                          <div className="w-12 h-12 bg-[#f0f0ee] border border-[#ececec] rounded-[3px] overflow-hidden shrink-0">
+                            {item.product?.image ? (
+                              <img
+                                src={`https://lapaktani-backend.wasmer.app/storage/${item.product.image}`}
+                                alt={item.product.name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-[10px] text-[#aaa] flex h-full items-center justify-center">
+                                No foto
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[#222] truncate">
+                              {item.product?.name || "Produk dihapus"}
+                            </div>
+                            <div className="text-[12px] text-[#888] mt-0.5">
+                              {item.quantity} x Rp{" "}
+                              {Number(item.price).toLocaleString("id-ID")}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-[#222] shrink-0">
+                          Rp{" "}
+                          {(item.price * item.quantity).toLocaleString("id-ID")}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Total & nota */}
+                  <div className="px-4 md:px-5 py-3.5 border-t border-[#efefef] flex justify-between items-center gap-3">
+                    <div>
+                      <div className="text-[12px] text-[#888]">
+                        Total Belanja
+                      </div>
+                      <div className="text-[18px] font-semibold text-[#0c7a46]">
+                        Rp {Number(order.total_price).toLocaleString("id-ID")}
+                      </div>
+                    </div>
+                    <Link
+                      to={`/invoice/${order.id}`}
+                      className="px-4 py-2 bg-white border border-[#d0d0d0] hover:border-[#0c7a46] text-[#444] hover:text-[#0c7a46] text-[13px] rounded-[3px] transition-colors"
+                    >
+                      Lihat Nota Digital
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
+      {/* FOOTER */}
+      <footer className="bg-white border-t border-[#ececec] py-4 px-4 text-center text-[12px] text-[#999]">
+        © {new Date().getFullYear()} LapakTani. Hasil panen segar langsung dari
+        petani lokal.
+      </footer>
+    </div>
+  );
 }

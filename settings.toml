@@ -1,0 +1,4 @@
+[general]
+port = 8000
+root = "/public"
+page-fallback = "/public/index.html"

@@ -12,8 +12,13 @@ import Profile from './pages/Profile';
 import ProductDetail from './pages/ProductDetail';
 import ManageProducts from './pages/ManageProducts';
 import FarmerRoute from './components/FarmerRoute';
-import Orders from './pages/Orders';
 import EditProduct from './pages/EditProduct';
+import Chat from './pages/Chat';
+import OpenShop from './pages/OpenShop';
+import AdminDashboard from './pages/AdminDashboard';
+import ShopProfile from './pages/ShopProfile';
+
+// Komponen Penjaga Pintu (Harus Login)
 function ProtectedRoute({ children }) {
   const token = localStorage.getItem('token');
   if (!token) {
@@ -26,14 +31,24 @@ export default function App() {
   return (
     <Router>
       <Routes>
+        {/* RUTE PUBLIK */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/open-shop" element={<OpenShop />} />
+        <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="/shop/:sellerId" element={<ShopProfile />} />
+
+        {/* RUTE UMUM (Wajib Login) */}
         <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+        <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
+        <Route path="/chat/:userId" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
         <Route path="/cart" element={<ProtectedRoute><Cart /></ProtectedRoute>} />
         <Route path="/invoice/:id" element={<ProtectedRoute><Invoice /></ProtectedRoute>} />
-        <Route path="/orders" element={<ProtectedRoute><OrderHistory /></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/product/:id" element={<ProtectedRoute><ProductDetail /></ProtectedRoute>} />
+        <Route path="/my-orders" element={<ProtectedRoute><OrderHistory /></ProtectedRoute>} />
 
-        {/* 👇 RUTE SUPER KETAT (Hanya Petani yang boleh lewat) 👇 */}
+        {/* RUTE KHUSUS PETANI / SELLER */}
         <Route path="/add-product" element={
           <ProtectedRoute>
             <FarmerRoute>
@@ -41,7 +56,7 @@ export default function App() {
             </FarmerRoute>
           </ProtectedRoute>
         } />
-        
+
         <Route path="/incoming-orders" element={
           <ProtectedRoute>
             <FarmerRoute>
@@ -58,23 +73,22 @@ export default function App() {
           </ProtectedRoute>
         } />
 
-        <Route path="/profile" element={<ProtectedRoute>
-          <Profile />
-            </ProtectedRoute>
-        } 
-        />
+        <Route path="/manage-products" element={
+          <ProtectedRoute>
+            <FarmerRoute>
+              <ManageProducts />
+            </FarmerRoute>
+          </ProtectedRoute>
+        } />
 
-        <Route path="/product/:id" element={<ProtectedRoute><ProductDetail />
-        </ProtectedRoute>} />
-
-        <Route path="/manage-products" element={<ManageProducts />} />
-        <Route path="/edit-product/:id" element={<EditProduct />} />
-        {/* 👆 AKHIR RUTE KETAT 👆 */}
-        <Route path="/orders" element={<Orders />} />
-
-        <Route path="/analytics" element={<Analytics />} />
+        <Route path="/edit-product/:id" element={
+          <ProtectedRoute>
+            <FarmerRoute>
+              <EditProduct />
+            </FarmerRoute>
+          </ProtectedRoute>
+        } />
       </Routes>
     </Router>
-    
   );
 }

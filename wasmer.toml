@@ -1,0 +1,18 @@
+[package]
+name = "yooskiee/lapaktani-frontend"
+version = "0.1.2"
+description = "Frontend Web KebunKita / LapakTani"
+
+[dependencies]
+"wasmer/static-web-server" = "^1"
+
+[fs]
+"/public" = "dist"
+
+[[command]]
+name = "script"
+module = "wasmer/static-web-server:webserver"
+runner = "wasi"
+
+[command.annotations.wasi]
+main-args = ["--port", "8000", "--root", "/public", "--page-fallback", "/public/index.html"]

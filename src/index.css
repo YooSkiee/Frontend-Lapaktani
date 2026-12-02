@@ -1,3 +1,13 @@
+html {
+  font-size: 14px; /* Defaultnya 16px. Angka 14px akan membuat semua mengecil elegan */
+}
+
+/* Jika mau lebih kecil lagi di HP, gunakan ini: */
+@media (max-width: 768px) {
+  html {
+    font-size: 13px;
+  }
+}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
