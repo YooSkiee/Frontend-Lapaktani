@@ -1,11 +1,32 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   useParams,
   Link,
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
+import {
+  ArrowLeft,
+  ShoppingCart,
+  ChevronDown,
+  ChevronRight,
+  MapPin,
+  Store,
+  Truck,
+  Ticket,
+  Check,
+  X,
+  Info,
+  Star,
+  MessageCircle,
+  Minus,
+  Plus,
+} from "lucide-react";
 import NotificationBell from "../components/NotificationBell";
+
+const API_BASE = "https://lapaktani-backend.wasmer.app/api";
+const STORAGE_URL =
+  "https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani";
 
 const PAYMENT_LOGOS = {
   BRI: "https://upload.wikimedia.org/wikipedia/commons/6/68/BANK_BRI_logo.svg",
@@ -72,6 +93,24 @@ function PaymentLogo({ provider, size = "sm" }) {
   );
 }
 
+function StarRow({ rating = 0, size = "w-3.5 h-3.5" }) {
+  const filledCount = Math.round(rating || 0);
+  return (
+    <span className="inline-flex items-center gap-0.5 shrink-0">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Star
+          key={star}
+          className={`${size} ${
+            star <= filledCount
+              ? "fill-[#f59e0b] text-[#f59e0b]"
+              : "fill-[#e5e7eb] text-[#e5e7eb]"
+          }`}
+        />
+      ))}
+    </span>
+  );
+}
+
 /**
  * Badge tiket bergerigi kecil di baris Voucher
  */
@@ -79,12 +118,12 @@ function VoucherTicketBadge({ text, variant = "green" }) {
   const isGreen = variant === "green";
   const borderColor = isGreen
     ? "border-[#2e7d4f] text-[#2e7d4f] bg-[#f4faf6]"
-    : "border-[#c2336f] text-[#c2336f] bg-[#fdf2f7]";
-  const notchBorder = isGreen ? "border-[#2e7d4f]" : "border-[#c2336f]";
+    : "border-[#b45309] text-[#b45309] bg-[#fffbeb]";
+  const notchBorder = isGreen ? "border-[#2e7d4f]" : "border-[#b45309]";
 
   return (
     <span
-      className={`relative inline-flex items-center px-2 py-0.5 text-[11px] font-semibold border rounded-[2px] ${borderColor}`}
+      className={`relative inline-flex items-center px-2 py-0.5 text-[11px] font-medium border rounded-[2px] tabular-nums ${borderColor}`}
     >
       <span
         className={`w-1.5 h-2.5 bg-white border-r ${notchBorder} rounded-r-full absolute -left-[1px] top-1/2 -translate-y-1/2`}
@@ -107,24 +146,30 @@ function VoucherTicketCard({ voucher, selected, onSelect }) {
   const leftStubBg = eligible
     ? isFreeShip
       ? "bg-[#2e7d4f]"
-      : "bg-[#c2336f]"
+      : "bg-[#b45309]"
     : isFreeShip
     ? "bg-[#a9ceb8]"
-    : "bg-[#e3b5c9]";
+    : "bg-[#e2c2a2]";
 
   return (
     <div
       onClick={() => eligible && onSelect()}
+      onKeyDown={(e) => {
+        if (eligible && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
       role={eligible ? "button" : undefined}
       tabIndex={eligible ? 0 : -1}
-      className={`relative rounded-[3px] border overflow-hidden transition-all ${
+      className={`relative rounded-[4px] border overflow-hidden transition-all ${
         eligible
           ? selected
             ? isFreeShip
-              ? "border-[#2e7d4f] bg-[#f4faf6] cursor-pointer shadow-xs"
-              : "border-[#c2336f] bg-[#fdf4f8] cursor-pointer shadow-xs"
+              ? "border-[#2e7d4f] bg-[#f4faf6] cursor-pointer shadow-sm"
+              : "border-[#b45309] bg-[#fffbeb] cursor-pointer shadow-sm"
             : "border-[#e4e4e4] bg-white hover:border-[#2e7d4f] cursor-pointer"
-          : "border-[#ececec] bg-white opacity-70 cursor-not-allowed select-none"
+          : "border-[#ececec] bg-white opacity-75 cursor-not-allowed select-none"
       }`}
     >
       <div className="flex items-stretch">
@@ -142,41 +187,9 @@ function VoucherTicketCard({ voucher, selected, onSelect }) {
           />
 
           {isFreeShip ? (
-            <svg
-              className="w-6 h-6 mb-1 opacity-95"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3 7h11v8H3V7zm11 3h3.5L21 13v2h-7v-5z"
-              />
-              <circle cx="7" cy="16.5" r="1.5" />
-              <circle cx="17.5" cy="16.5" r="1.5" />
-            </svg>
+            <Truck className="w-5 h-5 mb-1 opacity-95" strokeWidth={1.9} />
           ) : (
-            <svg
-              className="w-6 h-6 mb-1 opacity-95"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M4 7a2 2 0 012-2h12a2 2 0 012 2v2.5a2.5 2.5 0 000 5V17a2 2 0 01-2 2H6a2 2 0 01-2-2v-2.5a2.5 2.5 0 000-5V7z"
-              />
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeDasharray="2 2"
-                d="M10 5v14"
-              />
-            </svg>
+            <Ticket className="w-5 h-5 mb-1 opacity-95" strokeWidth={1.9} />
           )}
 
           <span className="text-[10.5px] font-bold tracking-wide leading-tight uppercase">
@@ -210,7 +223,7 @@ function VoucherTicketCard({ voucher, selected, onSelect }) {
                   eligible
                     ? isFreeShip
                       ? "border-[#2e7d4f] text-[#2e7d4f] bg-[#f4faf6]"
-                      : "border-[#c2336f] text-[#c2336f] bg-[#fdf2f7]"
+                      : "border-[#b45309] text-[#b45309] bg-[#fffbeb]"
                     : "border-[#dcdcdc] text-[#999] bg-[#fafafa]"
                 }`}
               >
@@ -240,24 +253,12 @@ function VoucherTicketCard({ voucher, selected, onSelect }) {
                 !eligible
                   ? "border-[#d6d6d6] bg-[#efefef]"
                   : selected
-                  ? "border-[#c2336f] bg-[#c2336f]"
+                  ? "border-[#b45309] bg-[#b45309]"
                   : "border-[#bfbfbf] bg-white"
               }`}
             >
               {eligible && selected && (
-                <svg
-                  className="w-3 h-3 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
+                <Check className="w-3 h-3 text-white" strokeWidth={3} />
               )}
             </span>
           )}
@@ -265,17 +266,8 @@ function VoucherTicketCard({ voucher, selected, onSelect }) {
       </div>
 
       {!eligible && voucher.ineligible_reason && (
-        <div className="px-3 py-1.5 bg-[#fafafa] border-t border-[#f0f0f0] text-[11px] text-[#888] flex items-center gap-1.5">
-          <svg
-            className="w-3.5 h-3.5 text-[#aaa] shrink-0"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            viewBox="0 0 24 24"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path strokeLinecap="round" d="M12 8v4m0 4h.01" />
-          </svg>
+        <div className="px-3 py-1.5 bg-[#fafafa] border-t border-[#f0f0f0] text-[11px] text-[#777] flex items-center gap-1.5">
+          <Info className="w-3.5 h-3.5 text-[#999] shrink-0" />
           <span>{voucher.ineligible_reason}</span>
         </div>
       )}
@@ -571,21 +563,73 @@ export default function ProductDetail() {
   const [completedOrdersCount, setCompletedOrdersCount] = useState(0);
   const [serverPromoData, setServerPromoData] = useState(null);
 
+  const [previewImage, setPreviewImage] = useState(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
   const [toast, setToast] = useState({ show: false, message: "", type: "" });
+  const toastTimerRef = useRef(null);
 
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user"));
+  const user = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
+  })();
+  const isLoggedIn = Boolean(token && user);
 
   const showToast = (message, type = "success") => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ show: true, message, type });
-    setTimeout(() => setToast({ show: false, message: "", type: "" }), 3500);
+    toastTimerRef.current = setTimeout(
+      () => setToast({ show: false, message: "", type: "" }),
+      3500
+    );
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === "Escape") setIsMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [isMenuOpen]);
+
+  useEffect(() => {
+    if (!previewImage && !showBuyNowModal) return;
+    const handleEsc = (e) => {
+      if (e.key === "Escape") {
+        if (previewImage) setPreviewImage(null);
+        else if (showBuyNowModal && !buyingNow) setShowBuyNowModal(false);
+      }
+    };
+    document.addEventListener("keydown", handleEsc);
+    return () => document.removeEventListener("keydown", handleEsc);
+  }, [previewImage, showBuyNowModal, buyingNow]);
 
   const fetchCartCount = async () => {
     if (!token) return;
     try {
-      const res = await fetch("https://lapaktani-backend.wasmer.app/api/cart", {
+      const res = await fetch(`${API_BASE}/cart`, {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
@@ -595,19 +639,16 @@ export default function ProductDetail() {
       if (data.success && Array.isArray(data.data)) {
         setCartCount(data.data.length);
       }
-    } catch (err) {}
+    } catch {}
   };
 
   const fetchProductReviews = async () => {
     try {
-      const res = await fetch(
-        `https://lapaktani-backend.wasmer.app/api/products/${id}/reviews`,
-        {
-          headers: {
-            Accept: "application/json",
-          },
-        }
-      );
+      const res = await fetch(`${API_BASE}/products/${id}/reviews`, {
+        headers: {
+          Accept: "application/json",
+        },
+      });
       const result = await res.json();
       if (res.ok && result.success) {
         setReviewsData({
@@ -635,7 +676,7 @@ export default function ProductDetail() {
     fetchCartCount();
     fetchProductReviews();
 
-    fetch(`https://lapaktani-backend.wasmer.app/api/products/${id}`, {
+    fetch(`${API_BASE}/products/${id}`, {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
@@ -667,7 +708,10 @@ export default function ProductDetail() {
 
   useEffect(() => {
     if (!loading && product && searchParams.get("autobuy") === "1") {
-      const latestUser = JSON.parse(localStorage.getItem("user"));
+      let latestUser = null;
+      try {
+        latestUser = JSON.parse(localStorage.getItem("user"));
+      } catch {}
       if (latestUser?.phone && latestUser?.address) {
         setShowBuyNowModal(true);
       }
@@ -723,15 +767,12 @@ export default function ProductDetail() {
         params.set("discount_voucher_code", selectedDiscountVoucherCode);
       }
 
-      fetch(
-        `https://lapaktani-backend.wasmer.app/api/checkout/promo-preview?${params.toString()}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-        }
-      )
+      fetch(`${API_BASE}/checkout/promo-preview?${params.toString()}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      })
         .then((res) => res.json())
         .then((result) => {
           if (result.success && result.data) {
@@ -780,7 +821,6 @@ export default function ProductDetail() {
       (v) => v.type === "product_discount"
     );
 
-    // 1. Pilih maksimal 1 voucher Gratis Ongkir
     let activeShippingVoucher = null;
     if (eligibleShippingVouchers.length > 0) {
       if (selectedShippingVoucherCode === "NONE") {
@@ -797,7 +837,6 @@ export default function ProductDetail() {
       }
     }
 
-    // 2. Pilih maksimal 1 voucher Potongan Harga Produk (bisa digabung)
     let activeDiscountVoucher = null;
     if (eligibleDiscountVouchers.length > 0) {
       if (selectedDiscountVoucherCode === "NONE") {
@@ -868,6 +907,7 @@ export default function ProductDetail() {
   };
 
   const handleLogout = () => {
+    setIsMenuOpen(false);
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     navigate("/login");
@@ -921,15 +961,12 @@ export default function ProductDetail() {
     if (nextState && sellerProducts.length === 0) {
       setLoadingSellerProducts(true);
       try {
-        const response = await fetch(
-          "https://lapaktani-backend.wasmer.app/api/products",
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: "application/json",
-            },
-          }
-        );
+        const response = await fetch(`${API_BASE}/products`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/json",
+          },
+        });
         const result = await response.json();
         if (result.success && Array.isArray(result.data)) {
           const otherProducts = result.data.filter(
@@ -939,7 +976,7 @@ export default function ProductDetail() {
           );
           setSellerProducts(otherProducts);
         }
-      } catch (err) {
+      } catch {
         showToast("Gagal memuat daftar produk penjual.", "error");
       } finally {
         setLoadingSellerProducts(false);
@@ -959,18 +996,15 @@ export default function ProductDetail() {
 
     setAddingToCart(true);
     try {
-      const response = await fetch(
-        "https://lapaktani-backend.wasmer.app/api/cart",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-          body: JSON.stringify({ product_id: product.id, quantity: quantity }),
-        }
-      );
+      const response = await fetch(`${API_BASE}/cart`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ product_id: product.id, quantity: quantity }),
+      });
 
       const data = await response.json();
       if (response.ok && data.success) {
@@ -980,7 +1014,7 @@ export default function ProductDetail() {
         showToast(
           `${quantity} ${product.unit || "pot"} ${
             product.name
-          } ditambahkan ke keranjang!`,
+          } ditambahkan ke keranjang.`,
           "success"
         );
 
@@ -991,7 +1025,7 @@ export default function ProductDetail() {
         setAddingToCart(false);
         showToast("Gagal menambah ke keranjang: " + data.message, "error");
       }
-    } catch (error) {
+    } catch {
       setAddingToCart(false);
       showToast("Kesalahan jaringan.", "error");
     }
@@ -1051,19 +1085,15 @@ export default function ProductDetail() {
     setBuyingNow(true);
 
     try {
-      // 1. Masukkan / sinkronkan item ke keranjang terlebih dahulu
-      const cartRes = await fetch(
-        "https://lapaktani-backend.wasmer.app/api/cart",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-          body: JSON.stringify({ product_id: product.id, quantity: quantity }),
-        }
-      );
+      const cartRes = await fetch(`${API_BASE}/cart`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ product_id: product.id, quantity: quantity }),
+      });
 
       const cartData = await cartRes.json();
       if (!cartRes.ok || !cartData.success) {
@@ -1092,31 +1122,27 @@ export default function ProductDetail() {
           ? "NONE"
           : resolvedVoucherState.activeDiscountVoucher?.code || null;
 
-      // 2. Proses checkout
-      const response = await fetch(
-        "https://lapaktani-backend.wasmer.app/api/checkout",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            shipping_courier: activeShippingOption.code,
-            shipping_courier_label: `${activeShippingOption.name} (${activeShippingOption.eta})`,
-            shipping_cost: shippingCostDirect,
-            distance_km: shippingZone.distanceKm,
-            payment_method: paymentMethod,
-            payment_provider: resolvedProvider,
-            shipping_voucher_code: effectiveShippingVoucherCode,
-            discount_voucher_code: effectiveDiscountVoucherCode,
-            direct_buy: true,
-            product_id: product.id,
-            quantity: quantity,
-          }),
-        }
-      );
+      const response = await fetch(`${API_BASE}/checkout`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          shipping_courier: activeShippingOption.code,
+          shipping_courier_label: `${activeShippingOption.name} (${activeShippingOption.eta})`,
+          shipping_cost: shippingCostDirect,
+          distance_km: shippingZone.distanceKm,
+          payment_method: paymentMethod,
+          payment_provider: resolvedProvider,
+          shipping_voucher_code: effectiveShippingVoucherCode,
+          discount_voucher_code: effectiveDiscountVoucherCode,
+          direct_buy: true,
+          product_id: product.id,
+          quantity: quantity,
+        }),
+      });
 
       const data = await response.json();
 
@@ -1135,7 +1161,6 @@ export default function ProductDetail() {
         return;
       }
 
-      // 3. Pastikan script Midtrans Snap tersedia sebelum dipanggil
       if (!window.snap || typeof window.snap.pay !== "function") {
         showToast(
           "Layanan pembayaran Midtrans belum siap. Mengalihkan ke halaman invoice...",
@@ -1148,19 +1173,16 @@ export default function ProductDetail() {
       window.snap.pay(data.snap_token, {
         onSuccess: async function () {
           try {
-            await fetch(
-              `https://lapaktani-backend.wasmer.app/api/orders/${data.order_id}/status`,
-              {
-                method: "PUT",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${token}`,
-                  Accept: "application/json",
-                },
-                body: JSON.stringify({ status: "dibayar" }),
-              }
-            );
-          } catch (e) {}
+            await fetch(`${API_BASE}/orders/${data.order_id}/status`, {
+              method: "PUT",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+                Accept: "application/json",
+              },
+              body: JSON.stringify({ status: "dibayar" }),
+            });
+          } catch {}
           showToast("Pembayaran berhasil!", "success");
           setTimeout(() => navigate(`/invoice/${data.order_id}`), 1000);
         },
@@ -1210,29 +1232,28 @@ export default function ProductDetail() {
     Boolean(r.image)
   ).length;
 
-  const topLink = "hover:opacity-75 transition-opacity";
-  const card = "bg-white rounded-[3px] border border-[#ececec] p-3.5 md:p-6";
+  const topLink = "hover:opacity-80 transition-opacity whitespace-nowrap";
+  const card = "bg-white rounded-[4px] border border-[#e8e8e8] p-3.5 md:p-6";
   const sectionTitle =
-    "bg-[#fafafa] px-3.5 md:px-4 py-2.5 text-[14px] md:text-[15px] font-medium text-[#222] mb-3.5";
+    "bg-[#f7f7f7] px-3.5 md:px-4 py-2 text-[14px] font-semibold text-[#222] rounded-[2px] mb-3.5";
   const filterBtn = (active) =>
-    `px-3 md:px-3.5 py-1.5 text-[12px] rounded-[3px] border transition-colors ${
+    `px-3 md:px-3.5 py-1.5 text-[12px] rounded-[4px] border transition-colors ${
       active
-        ? "border-[#2e7d4f] bg-[#e6f2ea] text-[#2e7d4f]"
+        ? "border-[#2e7d4f] bg-[#eef6f1] text-[#2e7d4f] font-medium"
         : "border-[#dcdcdc] bg-white text-[#444] hover:border-[#2e7d4f]"
     }`;
   const qtyBtn =
     "w-7 h-7 flex items-center justify-center text-[#555] hover:bg-[#f5f5f5] disabled:opacity-40 transition-colors";
-
   const logoBoxBtn = (active) =>
-    `h-10 px-3 rounded-[2px] border flex items-center justify-center transition-all ${
+    `h-10 px-3 rounded-[4px] border flex items-center justify-center transition-colors ${
       active
-        ? "border-[#2e7d4f] bg-[#f3faf5]"
+        ? "border-[#2e7d4f] bg-[#f4faf6]"
         : "border-[#e0e0e0] bg-white hover:border-[#2e7d4f]"
     }`;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f5f5f5] text-[#222]">
-      {/* TOAST (z-[70] agar selalu tampil di atas modal z-50) */}
+      {/* TOAST */}
       <div
         className={`fixed top-16 md:top-20 left-1/2 -translate-x-1/2 z-[70] w-[90%] max-w-md transition-all duration-300 ${
           toast.show
@@ -1241,7 +1262,7 @@ export default function ProductDetail() {
         }`}
       >
         <div
-          className={`px-4 py-2.5 rounded-[3px] shadow-lg text-[13px] text-center text-white ${
+          className={`px-4 py-2.5 rounded-[4px] shadow-md text-[13px] text-center text-white ${
             toast.type === "success" ? "bg-[#222]" : "bg-red-600"
           }`}
         >
@@ -1249,15 +1270,19 @@ export default function ProductDetail() {
         </div>
       </div>
 
-      {/* HEADER */}
+      {/* HEADER (seragam dengan Navbar.jsx) */}
       <header className="sticky top-0 z-40 bg-[#2e7d4f] text-white">
-        <div className="hidden md:block">
+        <div className="hidden md:block border-b border-white/10">
           <div className="max-w-[1200px] mx-auto px-4 h-8 flex justify-between items-center text-[12px]">
             <div className="flex items-center gap-4">
               <Link to="/" className={topLink}>
                 Beranda
               </Link>
-              {user?.role === "petani" && (
+              {user?.role === "admin" ? (
+                <Link to="/admin" className={topLink}>
+                  Admin Centre
+                </Link>
+              ) : user?.role === "petani" ? (
                 <>
                   <Link to="/incoming-orders" className={topLink}>
                     Pesanan Masuk
@@ -1265,25 +1290,133 @@ export default function ProductDetail() {
                   <Link to="/analytics" className={topLink}>
                     Statistik Toko
                   </Link>
+                  <Link to="/manage-products" className={topLink}>
+                    Seller Centre
+                  </Link>
                 </>
+              ) : (
+                <Link
+                  to={isLoggedIn ? "/open-shop" : "/register"}
+                  className={topLink}
+                >
+                  Mulai Jual
+                </Link>
               )}
             </div>
 
-            <div className="flex items-center gap-5">
-              <Link to="/my-orders" className={topLink}>
-                Pesanan Saya
-              </Link>
-              <NotificationBell />
-              <Link to="/chat" className={topLink}>
-                Chat
-              </Link>
-              <Link to="/profile" className={topLink}>
-                {user?.name || "Akun"}
-              </Link>
-              <button onClick={handleLogout} className={topLink}>
-                Keluar
-              </button>
-            </div>
+            {isLoggedIn ? (
+              <div className="flex items-center gap-5">
+                <Link to="/my-orders" className={topLink}>
+                  Pesanan Saya
+                </Link>
+                <NotificationBell />
+                <Link to="/chat" className={topLink}>
+                  Chat
+                </Link>
+
+                <div className="relative" ref={menuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsMenuOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 hover:opacity-85 transition-opacity"
+                    aria-expanded={isMenuOpen}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white text-[#2e7d4f] text-[11px] font-bold flex items-center justify-center shrink-0">
+                      {user?.name ? user.name.charAt(0).toUpperCase() : "U"}
+                    </span>
+                    <span className="max-w-[150px] truncate">
+                      {user?.name || "Akun"}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+                  </button>
+
+                  {isMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-48 bg-white text-[#222] rounded-[4px] border border-[#e0e0e0] shadow-md py-1 text-[13px] z-50">
+                      <Link
+                        to="/profile"
+                        onClick={() => setIsMenuOpen(false)}
+                        className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                      >
+                        Profil Saya
+                      </Link>
+                      <Link
+                        to="/my-orders"
+                        onClick={() => setIsMenuOpen(false)}
+                        className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                      >
+                        Pesanan Saya
+                      </Link>
+                      <Link
+                        to="/chat"
+                        onClick={() => setIsMenuOpen(false)}
+                        className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                      >
+                        Chat
+                      </Link>
+
+                      {user?.role === "petani" && (
+                        <>
+                          <div className="my-1 border-t border-[#efefef]" />
+                          <Link
+                            to="/manage-products"
+                            onClick={() => setIsMenuOpen(false)}
+                            className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                          >
+                            Kelola Produk
+                          </Link>
+                          <Link
+                            to="/incoming-orders"
+                            onClick={() => setIsMenuOpen(false)}
+                            className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                          >
+                            Pesanan Masuk
+                          </Link>
+                          <Link
+                            to="/analytics"
+                            onClick={() => setIsMenuOpen(false)}
+                            className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                          >
+                            Statistik Toko
+                          </Link>
+                        </>
+                      )}
+
+                      {user?.role === "admin" && (
+                        <>
+                          <div className="my-1 border-t border-[#efefef]" />
+                          <Link
+                            to="/admin"
+                            onClick={() => setIsMenuOpen(false)}
+                            className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                          >
+                            Admin Centre
+                          </Link>
+                        </>
+                      )}
+
+                      <div className="my-1 border-t border-[#efefef]" />
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full text-left px-3.5 py-2 text-red-600 hover:bg-red-50"
+                      >
+                        Keluar
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 font-medium">
+                <Link to="/register" className={topLink}>
+                  Daftar
+                </Link>
+                <span className="text-white/40">|</span>
+                <Link to="/login" className={topLink}>
+                  Masuk
+                </Link>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1291,43 +1424,39 @@ export default function ProductDetail() {
           <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
             <Link
               to="/"
-              className="md:hidden w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-base shrink-0"
+              className="md:hidden w-8 h-8 rounded-[4px] hover:bg-white/10 flex items-center justify-center shrink-0"
               title="Kembali"
+              aria-label="Kembali"
             >
-              ←
+              <ArrowLeft className="w-5 h-5" />
             </Link>
             <Link
               to="/"
-              className="hidden md:inline-block text-[28px] font-bold tracking-tight leading-none text-white shrink-0"
+              className="hidden md:inline-block text-[26px] font-bold tracking-tight leading-none text-white shrink-0"
             >
               KebunKita
             </Link>
-            <span className="hidden md:inline-block h-6 w-px bg-white/30"></span>
-            <span className="text-[15px] md:text-[18px] text-white md:text-white/90 truncate">
+            <span className="hidden md:inline-block h-5 w-px bg-white/30" />
+            <span className="text-[15px] md:text-[16px] text-white md:text-white/90 truncate">
               {product?.name || "Detail Produk"}
             </span>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="md:hidden">
-              <NotificationBell />
-            </div>
-            <Link to="/cart" className="relative p-1.5" title="Lihat Keranjang">
-              <svg
-                className="w-7 h-7"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="1.8"
-                  d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-                ></path>
-              </svg>
+            {isLoggedIn && (
+              <div className="md:hidden">
+                <NotificationBell />
+              </div>
+            )}
+            <Link
+              to={isLoggedIn ? "/cart" : "/login"}
+              className="relative p-1.5 hover:opacity-80 transition-opacity"
+              title="Lihat Keranjang"
+              aria-label="Lihat Keranjang"
+            >
+              <ShoppingCart className="w-6 h-6" strokeWidth={1.8} />
               {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-[#c2336f] text-white text-[10px] font-semibold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 bg-white text-[#2e7d4f] text-[10px] font-bold tabular-nums min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center shadow-sm">
                   {cartCount}
                 </span>
               )}
@@ -1336,30 +1465,30 @@ export default function ProductDetail() {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-3 md:px-4 pt-3 md:pt-4">
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-2.5 md:px-4 pt-3 md:pt-4">
         {/* BREADCRUMB */}
-        <nav className="flex items-center gap-2 text-[12px] text-[#888] mb-3 overflow-x-auto whitespace-nowrap">
+        <nav className="flex items-center gap-1.5 text-[12px] text-[#888] mb-3 overflow-x-auto whitespace-nowrap">
           <Link to="/" className="text-[#2e7d4f] hover:underline">
             KebunKita
           </Link>
-          <span>›</span>
+          <ChevronRight className="w-3.5 h-3.5 text-[#b0b0b0] shrink-0" />
           <span className="text-[#2e7d4f]">
             {product?.category?.name || "Bunga"}
           </span>
-          <span>›</span>
+          <ChevronRight className="w-3.5 h-3.5 text-[#b0b0b0] shrink-0" />
           <span className="text-[#555] truncate">
             {product?.name || "Memuat..."}
           </span>
         </nav>
 
         {loading ? (
-          <div className="bg-white rounded-[3px] p-6 grid grid-cols-1 md:grid-cols-12 gap-8 animate-pulse">
-            <div className="md:col-span-5 aspect-square bg-[#e9e9e9] rounded-[3px]"></div>
+          <div className="bg-white rounded-[4px] border border-[#e8e8e8] p-5 md:p-6 grid grid-cols-1 md:grid-cols-12 gap-8 animate-pulse">
+            <div className="md:col-span-5 aspect-square bg-[#eaeaea] rounded-[4px]" />
             <div className="md:col-span-7 space-y-4">
-              <div className="h-7 bg-[#e9e9e9] rounded w-2/3"></div>
-              <div className="h-16 bg-[#e9e9e9] rounded w-full"></div>
-              <div className="h-10 bg-[#e9e9e9] rounded w-1/3"></div>
-              <div className="h-12 bg-[#e9e9e9] rounded w-1/2 mt-6"></div>
+              <div className="h-7 bg-[#eaeaea] rounded w-2/3" />
+              <div className="h-14 bg-[#eaeaea] rounded w-full" />
+              <div className="h-10 bg-[#eaeaea] rounded w-1/3" />
+              <div className="h-11 bg-[#eaeaea] rounded w-1/2 mt-6" />
             </div>
           </div>
         ) : !product ? null : (
@@ -1368,42 +1497,50 @@ export default function ProductDetail() {
             <div
               className={`${card} grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-8`}
             >
+              {/* Galeri Foto */}
               <div className="md:col-span-5 space-y-2.5">
-                <div className="relative w-full aspect-square bg-[#f0f0ee] rounded-[3px] overflow-hidden border border-[#ececec]">
+                <div className="relative w-full aspect-square bg-[#f2f2f2] rounded-[4px] overflow-hidden border border-[#e8e8e8]">
                   {activeImage ? (
-                    <img
-                      src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${activeImage}`}
-                      alt={product.name}
-                      className="w-full h-full object-cover"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImage(`${STORAGE_URL}/${activeImage}`)}
+                      className="block w-full h-full cursor-zoom-in"
+                      title="Klik untuk memperbesar foto"
+                    >
+                      <img
+                        src={`${STORAGE_URL}/${activeImage}`}
+                        alt={product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#aaa] text-xs">
+                    <div className="w-full h-full flex items-center justify-center text-[#999] text-[12.5px]">
                       Tanpa foto
                     </div>
                   )}
 
                   {productImages.length > 1 && (
-                    <span className="absolute bottom-2.5 right-2.5 bg-black/60 text-white text-[11px] px-2 py-0.5 rounded-[2px]">
+                    <span className="pointer-events-none absolute bottom-2.5 right-2.5 bg-black/60 text-white text-[11px] tabular-nums px-2 py-0.5 rounded-[3px]">
                       {selectedImageIndex + 1} / {productImages.length}
                     </span>
                   )}
                 </div>
 
                 {productImages.length > 1 && (
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
                     {productImages.map((imgPath, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => setSelectedImageIndex(idx)}
-                        className={`aspect-square rounded-[3px] overflow-hidden border-2 transition-all bg-[#f0f0ee] ${
+                        className={`aspect-square rounded-[4px] overflow-hidden border-2 transition-colors bg-[#f2f2f2] ${
                           selectedImageIndex === idx
-                            ? "border-[#2e7d4f] ring-1 ring-[#2e7d4f]/30"
+                            ? "border-[#2e7d4f]"
                             : "border-transparent opacity-75 hover:opacity-100 hover:border-[#d0d0d0]"
                         }`}
                       >
                         <img
-                          src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${imgPath}`}
+                          src={`${STORAGE_URL}/${imgPath}`}
                           alt={`${product.name} ${idx + 1}`}
                           className="w-full h-full object-cover"
                         />
@@ -1413,88 +1550,106 @@ export default function ProductDetail() {
                 )}
               </div>
 
+              {/* Info & Aksi Pembelian */}
               <div className="md:col-span-7 flex flex-col">
-                <div className="flex items-start gap-2 mb-2">
-                  <span className="bg-[#c2336f] text-white text-[11px] px-2 leading-5 rounded-[2px] shrink-0 mt-1">
+                <div className="mb-1.5">
+                  <span className="inline-block text-[11.5px] font-medium text-[#2e7d4f] bg-[#eef6f1] border border-[#cde3d5] px-2 py-0.5 rounded-[3px]">
                     {product.category?.name || "Bunga"}
                   </span>
-                  <h1 className="text-[18px] md:text-[22px] font-medium text-[#222] leading-snug">
-                    {product.name}
-                  </h1>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#777] pb-3.5 border-b border-[#efefef]">
+                <h1 className="text-[19px] md:text-[22px] font-semibold text-[#1f1f1f] leading-snug mb-2">
+                  {product.name}
+                </h1>
+
+                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12.5px] text-[#757575] pb-3.5 border-b border-[#efefef]">
                   <a
                     href="#ulasan-produk"
-                    className="flex items-center gap-1 hover:opacity-80"
+                    className="inline-flex items-center gap-1.5 hover:opacity-80"
                   >
-                    <span className="text-[#e0a100] underline">
-                      {reviewsData.average_rating > 0
-                        ? Number(reviewsData.average_rating).toFixed(1)
-                        : "Belum ada rating"}
-                    </span>
-                    {reviewsData.average_rating > 0 && (
-                      <span className="text-[#f5b301]">
-                        {"★".repeat(Math.round(reviewsData.average_rating))}
-                      </span>
+                    {reviewsData.average_rating > 0 ? (
+                      <>
+                        <span className="text-[#1f1f1f] font-semibold tabular-nums underline decoration-[#f59e0b]">
+                          {Number(reviewsData.average_rating).toFixed(1)}
+                        </span>
+                        <StarRow rating={reviewsData.average_rating} />
+                      </>
+                    ) : (
+                      <span>Belum ada rating</span>
                     )}
                   </a>
-                  <a href="#ulasan-produk" className="hover:text-[#2e7d4f]">
-                    <span className="text-[#222]">
+                  <span className="text-[#dcdcdc]">|</span>
+                  <a
+                    href="#ulasan-produk"
+                    className="hover:text-[#2e7d4f] tabular-nums"
+                  >
+                    <span className="font-medium text-[#222]">
                       {reviewsData.total_reviews}
                     </span>{" "}
                     Penilaian
                   </a>
-                  <span className="text-[#2e7d4f]">Sehat & Segar</span>
                   {product.stock !== undefined && (
-                    <span>
-                      Tersedia{" "}
-                      <span className="text-[#222]">{product.stock}</span>{" "}
-                      {product.unit || "pot"}
-                    </span>
+                    <>
+                      <span className="text-[#dcdcdc]">|</span>
+                      <span className="tabular-nums">
+                        Stok{" "}
+                        <span className="font-medium text-[#222]">
+                          {product.stock}
+                        </span>{" "}
+                        {product.unit || "pot"}
+                      </span>
+                    </>
                   )}
                 </div>
 
-                <div className="bg-[#fafafa] px-4 md:px-5 py-3.5 my-3.5 rounded-[3px] flex items-baseline gap-1.5">
-                  <span className="text-[26px] md:text-[30px] font-semibold text-[#c2336f]">
-                    Rp {Number(product.price).toLocaleString("id-ID")}
+                {/* Blok Harga */}
+                <div className="bg-[#f8f8f8] border border-[#efefef] px-4 md:px-5 py-3.5 my-4 rounded-[4px] flex items-baseline gap-1.5">
+                  <span className="text-[26px] md:text-[28px] font-bold text-[#1f1f1f] tabular-nums tracking-tight">
+                    Rp{Number(product.price).toLocaleString("id-ID")}
                   </span>
-                  <span className="text-[13px] text-[#888]">
+                  <span className="text-[13px] text-[#757575]">
                     / {product.unit || "pot"}
                   </span>
                 </div>
 
-                <div className="space-y-3.5 text-[13px] md:text-[14px] mb-5">
-                  <div className="grid grid-cols-12 items-start gap-1">
-                    <span className="col-span-3 text-[#888]">Pengiriman</span>
-                    <span className="col-span-9 text-[#444]">
+                {/* Atribut singkat */}
+                <div className="space-y-3.5 text-[13px] md:text-[13.5px] mb-5">
+                  <div className="grid grid-cols-12 items-start gap-2">
+                    <span className="col-span-3 text-[#757575]">
+                      Pengiriman
+                    </span>
+                    <span className="col-span-9 text-[#333]">
                       Dikemas aman dan dikirim langsung dari kebun penjual
                     </span>
                   </div>
-                  <div className="grid grid-cols-12 items-center gap-1">
-                    <span className="col-span-3 text-[#888]">Satuan</span>
+
+                  <div className="grid grid-cols-12 items-center gap-2">
+                    <span className="col-span-3 text-[#757575]">Satuan</span>
                     <span className="col-span-9">
-                      <span className="inline-block px-3 py-1 border border-[#2e7d4f] text-[#2e7d4f] text-[13px] rounded-[3px]">
+                      <span className="inline-block px-3 py-1 border border-[#2e7d4f] text-[#2e7d4f] bg-[#f4faf6] text-[12.5px] font-medium rounded-[4px]">
                         Per {product.unit || "pot"}
                       </span>
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-12 items-center gap-1 pt-1">
-                    <span className="col-span-3 text-[#888]">Kuantitas</span>
-                    <div className="col-span-9 flex flex-wrap items-center gap-4">
-                      <div className="flex items-center border border-[#d0d0d0] rounded-[3px] overflow-hidden">
+                  <div className="grid grid-cols-12 items-center gap-2 pt-1">
+                    <span className="col-span-3 text-[#757575]">Kuantitas</span>
+                    <div className="col-span-9 flex flex-wrap items-center gap-3.5">
+                      <div className="inline-flex items-center border border-[#d4d4d4] rounded-[4px] overflow-hidden bg-white">
                         <button
                           type="button"
                           onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                          className="w-8 h-8 flex items-center justify-center text-[#555] hover:bg-[#f5f5f5] border-r border-[#d0d0d0]"
+                          disabled={maxStock <= 0 || quantity <= 1}
+                          className="w-8 h-8 flex items-center justify-center text-[#555] hover:bg-[#f5f5f5] disabled:opacity-40 border-r border-[#d4d4d4]"
+                          aria-label="Kurangi jumlah"
                         >
-                          −
+                          <Minus className="w-3.5 h-3.5" />
                         </button>
                         <input
                           type="number"
                           min="1"
                           max={maxStock}
+                          disabled={maxStock <= 0}
                           value={quantity}
                           onChange={(e) => {
                             const val = Math.max(
@@ -1503,52 +1658,55 @@ export default function ProductDetail() {
                             );
                             setQuantity(val);
                           }}
-                          className="w-12 h-8 text-center text-[14px] text-[#222] focus:outline-none"
+                          className="w-12 h-8 text-center text-[13.5px] font-medium tabular-nums text-[#222] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         />
                         <button
                           type="button"
                           onClick={() =>
                             setQuantity((q) => Math.min(maxStock, q + 1))
                           }
-                          className="w-8 h-8 flex items-center justify-center text-[#555] hover:bg-[#f5f5f5] border-l border-[#d0d0d0]"
+                          disabled={maxStock <= 0 || quantity >= maxStock}
+                          className="w-8 h-8 flex items-center justify-center text-[#555] hover:bg-[#f5f5f5] disabled:opacity-40 border-l border-[#d4d4d4]"
+                          aria-label="Tambah jumlah"
                         >
-                          +
+                          <Plus className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
                       {product.stock !== undefined && (
-                        <span className="text-[12px] text-[#888]">
-                          tersisa {product.stock} {product.unit || "pot"}
+                        <span
+                          className={`text-[12px] tabular-nums ${
+                            maxStock <= 0
+                              ? "text-red-600 font-medium"
+                              : maxStock <= 5
+                              ? "text-amber-700 font-medium"
+                              : "text-[#757575]"
+                          }`}
+                        >
+                          {maxStock <= 0
+                            ? "Stok habis"
+                            : `Tersisa ${product.stock} ${
+                                product.unit || "pot"
+                              }`}
                         </span>
                       )}
                     </div>
                   </div>
                 </div>
 
+                {/* Tombol Aksi Desktop */}
                 <div className="hidden md:flex mt-auto pt-2 flex-row gap-3">
                   <button
                     type="button"
                     onClick={handleAddToCartOnly}
                     disabled={addingToCart || maxStock <= 0}
-                    className={`flex-1 h-11 px-5 border text-[14px] rounded-[3px] flex items-center justify-center gap-2 transition-colors disabled:opacity-50 ${
+                    className={`flex-1 h-11 px-5 border text-[13.5px] font-medium rounded-[4px] flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       addedSuccess
-                        ? "bg-[#cde5d6] border-[#2e7d4f] text-[#1f5c39]"
-                        : "bg-[#e6f2ea] hover:bg-[#d6eadd] text-[#2e7d4f] border-[#2e7d4f]"
+                        ? "bg-[#dceee2] border-[#2e7d4f] text-[#1f5c39]"
+                        : "bg-[#eef6f1] hover:bg-[#e1efe6] text-[#2e7d4f] border-[#2e7d4f]"
                     }`}
                   >
-                    <svg
-                      className="w-5 h-5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="1.8"
-                        d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-                      ></path>
-                    </svg>
+                    <ShoppingCart className="w-4 h-4" strokeWidth={2} />
                     {addedSuccess
                       ? "Masuk Keranjang"
                       : addingToCart
@@ -1560,7 +1718,7 @@ export default function ProductDetail() {
                     type="button"
                     onClick={handleOpenBuyNow}
                     disabled={maxStock <= 0}
-                    className="flex-1 h-11 px-5 bg-[#c2336f] hover:bg-[#a82a5e] text-white text-[14px] rounded-[3px] flex items-center justify-center transition-colors disabled:opacity-50"
+                    className="flex-1 h-11 px-5 bg-[#2e7d4f] hover:bg-[#24663f] text-white text-[13.5px] font-semibold rounded-[4px] flex items-center justify-center transition-colors disabled:bg-[#cfcfcf] disabled:cursor-not-allowed"
                   >
                     {maxStock <= 0 ? "Stok Habis" : "Beli Sekarang"}
                   </button>
@@ -1573,38 +1731,35 @@ export default function ProductDetail() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                 <Link
                   to={sellerUserId ? `/shop/${sellerUserId}` : "#"}
-                  className="flex items-center gap-3 md:gap-4 group min-w-0"
+                  className="flex items-center gap-3 md:gap-3.5 group min-w-0"
                 >
                   {sellerAvatar ? (
                     <img
-                      src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${sellerAvatar}`}
+                      src={`${STORAGE_URL}/${sellerAvatar}`}
                       alt={
                         product.shop?.shop_name ||
                         product.farmer?.name ||
                         "Toko"
                       }
-                      className="w-12 h-12 md:w-14 md:h-14 rounded-full object-cover border border-[#dcece2] shrink-0"
+                      className="w-12 h-12 md:w-14 md:h-14 rounded-full object-cover border border-[#e5e5e5] shrink-0"
                     />
                   ) : (
-                    <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-[#e6f2ea] text-[#2e7d4f] group-hover:bg-[#2e7d4f] group-hover:text-white transition-colors flex items-center justify-center text-[18px] md:text-[20px] font-semibold shrink-0">
+                    <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-[#eef6f1] border border-[#d6e9dc] text-[#2e7d4f] flex items-center justify-center text-[18px] font-bold shrink-0">
                       {(product.shop?.shop_name || product.farmer?.name || "P")
                         .charAt(0)
                         .toUpperCase()}
                     </div>
                   )}
                   <div className="min-w-0">
-                    <div className="font-medium text-[#222] group-hover:text-[#2e7d4f] transition-colors text-[14px] md:text-[15px] truncate">
+                    <div className="font-semibold text-[#222] group-hover:text-[#2e7d4f] transition-colors text-[14.5px] truncate">
                       {product.shop?.shop_name ||
                         product.farmer?.name ||
                         "Penjual KebunKita"}
                     </div>
-                    <div className="text-[12px] text-[#888] mt-0.5 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#2e7d4f] inline-block shrink-0"></span>
-                      <span className="truncate">
-                        {product.farmer?.name
-                          ? `Penjual: ${product.farmer.name}`
-                          : "Penjual Terverifikasi • Kebun Lokal"}
-                      </span>
+                    <div className="text-[12px] text-[#757575] mt-0.5 truncate">
+                      {product.farmer?.name
+                        ? `Penjual: ${product.farmer.name}`
+                        : "Kebun Lokal Terverifikasi"}
                     </div>
                   </div>
                 </Link>
@@ -1614,8 +1769,9 @@ export default function ProductDetail() {
                     <button
                       type="button"
                       onClick={handleChatSeller}
-                      className="px-4 py-2 bg-[#e6f2ea] hover:bg-[#d6eadd] border border-[#2e7d4f] text-[#2e7d4f] text-[13px] rounded-[3px] transition-colors"
+                      className="px-3.5 py-2 bg-[#eef6f1] hover:bg-[#e1efe6] border border-[#2e7d4f] text-[#2e7d4f] text-[12.5px] font-medium rounded-[4px] inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
+                      <MessageCircle className="w-3.5 h-3.5" />
                       Chat Penjual
                     </button>
                   )}
@@ -1623,10 +1779,11 @@ export default function ProductDetail() {
                   {sellerUserId && (
                     <Link
                       to={`/shop/${sellerUserId}`}
-                      className={`px-4 py-2 border border-[#2e7d4f] text-[#2e7d4f] hover:bg-[#2e7d4f] hover:text-white text-[13px] rounded-[3px] transition-colors flex items-center justify-center gap-1.5 ${
+                      className={`px-3.5 py-2 border border-[#dcdcdc] hover:border-[#2e7d4f] text-[#333] hover:text-[#2e7d4f] text-[12.5px] font-medium rounded-[4px] transition-colors flex items-center justify-center gap-1.5 ${
                         isOwnProduct ? "col-span-2" : ""
                       }`}
                     >
+                      <Store className="w-3.5 h-3.5" />
                       <span>Kunjungi Toko</span>
                     </Link>
                   )}
@@ -1634,30 +1791,20 @@ export default function ProductDetail() {
                   <button
                     type="button"
                     onClick={handleToggleSellerProducts}
-                    className={`col-span-2 sm:col-span-1 px-4 py-2 border text-[13px] rounded-[3px] transition-colors flex items-center justify-center gap-1.5 ${
+                    className={`col-span-2 sm:col-span-1 px-3.5 py-2 border text-[12.5px] font-medium rounded-[4px] transition-colors flex items-center justify-center gap-1.5 ${
                       showSellerProducts
                         ? "bg-[#2e7d4f] border-[#2e7d4f] text-white"
-                        : "border-[#d0d0d0] hover:border-[#2e7d4f] text-[#444] hover:text-[#2e7d4f]"
+                        : "border-[#dcdcdc] hover:border-[#2e7d4f] text-[#333] hover:text-[#2e7d4f]"
                     }`}
                   >
                     <span>
                       {showSellerProducts ? "Tutup Etalase" : "Produk Lainnya"}
                     </span>
-                    <svg
+                    <ChevronDown
                       className={`w-3.5 h-3.5 transition-transform duration-200 ${
                         showSellerProducts ? "rotate-180" : ""
                       }`}
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2.5"
-                        d="M19 9l-7 7-7-7"
-                      />
-                    </svg>
+                    />
                   </button>
                 </div>
               </div>
@@ -1665,73 +1812,72 @@ export default function ProductDetail() {
               {showSellerProducts && (
                 <div className="mt-4 pt-4 border-t border-[#efefef]">
                   <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-[14px] font-medium text-[#444]">
+                    <h3 className="text-[13.5px] font-semibold text-[#333]">
                       Produk Lain dari{" "}
                       {product.shop?.shop_name ||
                         product.farmer?.name ||
                         "Penjual Ini"}
                     </h3>
                     {!loadingSellerProducts && (
-                      <span className="text-[12px] text-[#999]">
+                      <span className="text-[12px] text-[#888] tabular-nums">
                         {sellerProducts.length} produk lainnya
                       </span>
                     )}
                   </div>
 
                   {loadingSellerProducts ? (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 animate-pulse">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 animate-pulse">
                       {[1, 2, 3, 4, 5].map((n) => (
                         <div
                           key={n}
-                          className="border border-[#efefef] rounded-[3px] p-2 space-y-2"
+                          className="border border-[#e8e8e8] rounded-[4px] overflow-hidden"
                         >
-                          <div className="aspect-square bg-[#e9e9e9] rounded-[2px]"></div>
-                          <div className="h-3 bg-[#e9e9e9] rounded w-3/4"></div>
-                          <div className="h-3 bg-[#e9e9e9] rounded w-1/2"></div>
+                          <div className="aspect-square bg-[#eaeaea]" />
+                          <div className="p-2.5 space-y-2">
+                            <div className="h-3 bg-[#eaeaea] rounded w-3/4" />
+                            <div className="h-3.5 bg-[#eaeaea] rounded w-1/2" />
+                          </div>
                         </div>
                       ))}
                     </div>
                   ) : sellerProducts.length === 0 ? (
-                    <div className="bg-[#fafafa] py-8 text-center rounded-[3px] text-[13px] text-[#777]">
+                    <div className="bg-[#f8f8f8] py-8 text-center rounded-[4px] text-[13px] text-[#757575]">
                       Penjual ini belum memiliki produk lain selain{" "}
                       {product.name}.
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
                       {sellerProducts.map((item) => (
                         <Link
                           key={item.id}
                           to={`/product/${item.id}`}
-                          className="bg-white border border-[#ececec] hover:border-[#2e7d4f] rounded-[3px] overflow-hidden flex flex-col transition-colors"
+                          className="bg-white border border-[#e8e8e8] hover:border-[#2e7d4f]/70 hover:shadow-[0_2px_8px_rgba(0,0,0,0.08)] rounded-[4px] overflow-hidden flex flex-col transition-all"
                         >
-                          <div className="relative aspect-square bg-[#f0f0ee] overflow-hidden">
+                          <div className="aspect-square bg-[#f2f2f2] overflow-hidden">
                             {item.image ? (
                               <img
-                                src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${item.image}`}
+                                src={`${STORAGE_URL}/${item.image}`}
                                 alt={item.name}
                                 loading="lazy"
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[#aaa] text-[11px]">
+                              <div className="w-full h-full flex items-center justify-center text-[#999] text-[11px]">
                                 Tanpa Foto
                               </div>
                             )}
-                            <span className="absolute top-1.5 left-0 bg-[#c2336f] text-white text-[10px] px-1.5 py-0.5 rounded-r-[2px]">
-                              {item.category?.name || "Bunga"}
-                            </span>
                           </div>
 
-                          <div className="p-2 flex-1 flex flex-col justify-between">
-                            <div className="text-[13px] text-[#222] line-clamp-2 leading-snug mb-2">
+                          <div className="p-2.5 flex-1 flex flex-col justify-between min-w-0">
+                            <div className="text-[12.5px] text-[#222] line-clamp-2 leading-[1.35] mb-1.5">
                               {item.name}
                             </div>
-                            <div className="flex items-baseline justify-between gap-1">
-                              <span className="text-[#c2336f] font-semibold text-[13px] truncate">
-                                Rp {Number(item.price).toLocaleString("id-ID")}
+                            <div className="flex items-baseline justify-between gap-1 min-w-0">
+                              <span className="text-[#1f1f1f] font-bold text-[13.5px] tabular-nums truncate">
+                                Rp{Number(item.price).toLocaleString("id-ID")}
                               </span>
                               {item.stock !== undefined && (
-                                <span className="text-[11px] text-[#888] shrink-0">
+                                <span className="text-[11px] text-[#888] tabular-nums shrink-0">
                                   Stok {item.stock}
                                 </span>
                               )}
@@ -1749,29 +1895,29 @@ export default function ProductDetail() {
             <div className={`${card} space-y-5`}>
               <div>
                 <h2 className={sectionTitle}>Spesifikasi Produk</h2>
-                <div className="px-3.5 md:px-4 space-y-2.5 text-[13px] md:text-[14px]">
+                <div className="px-3.5 md:px-4 space-y-2.5 text-[13px] md:text-[13.5px]">
                   <div className="grid grid-cols-12">
-                    <span className="col-span-4 sm:col-span-3 text-[#888]">
+                    <span className="col-span-4 sm:col-span-3 text-[#757575]">
                       Kategori
                     </span>
-                    <span className="col-span-8 sm:col-span-9 text-[#2e7d4f]">
+                    <span className="col-span-8 sm:col-span-9 text-[#2e7d4f] font-medium">
                       {product.category?.name || "Bunga"}
                     </span>
                   </div>
                   <div className="grid grid-cols-12">
-                    <span className="col-span-4 sm:col-span-3 text-[#888]">
+                    <span className="col-span-4 sm:col-span-3 text-[#757575]">
                       Satuan Jual
                     </span>
-                    <span className="col-span-8 sm:col-span-9 text-[#444]">
+                    <span className="col-span-8 sm:col-span-9 text-[#333]">
                       Per {product.unit || "pot"}
                     </span>
                   </div>
                   {product.stock !== undefined && (
                     <div className="grid grid-cols-12">
-                      <span className="col-span-4 sm:col-span-3 text-[#888]">
+                      <span className="col-span-4 sm:col-span-3 text-[#757575]">
                         Stok
                       </span>
-                      <span className="col-span-8 sm:col-span-9 text-[#444]">
+                      <span className="col-span-8 sm:col-span-9 text-[#333] tabular-nums">
                         {product.stock} {product.unit || "pot"}
                       </span>
                     </div>
@@ -1781,37 +1927,35 @@ export default function ProductDetail() {
 
               <div>
                 <h2 className={sectionTitle}>Deskripsi Produk</h2>
-                <p className="px-3.5 md:px-4 text-[13px] md:text-[14px] text-[#444] leading-relaxed whitespace-pre-line">
-                  {product.description}
+                <p className="px-3.5 md:px-4 text-[13px] md:text-[13.5px] text-[#333] leading-relaxed whitespace-pre-line">
+                  {product.description || "Belum ada deskripsi produk."}
                 </p>
               </div>
             </div>
 
             {/* PENILAIAN & ULASAN */}
             <div id="ulasan-produk" className={`${card} space-y-4`}>
-              <h2 className="text-[16px] font-medium text-[#222]">
+              <h2 className="text-[15px] font-semibold text-[#222]">
                 Penilaian Produk
               </h2>
 
-              <div className="bg-[#fffbf5] border border-[#f1e2c4] rounded-[3px] p-4 md:p-5 flex flex-col md:flex-row md:items-center gap-4 md:gap-6">
-                <div className="text-center md:text-left shrink-0 md:pr-6 md:border-r md:border-[#f1e2c4]">
+              <div className="bg-[#f8f8f8] border border-[#ebebeb] rounded-[4px] p-4 md:p-5 flex flex-col md:flex-row md:items-center gap-4 md:gap-6">
+                <div className="text-center md:text-left shrink-0 md:pr-6 md:border-r md:border-[#e2e2e2]">
                   <div className="flex items-baseline justify-center md:justify-start gap-1">
-                    <span className="text-[30px] md:text-[34px] font-semibold text-[#e0a100]">
+                    <span className="text-[30px] md:text-[32px] font-bold text-[#1f1f1f] tabular-nums leading-none">
                       {reviewsData.average_rating > 0
                         ? Number(reviewsData.average_rating).toFixed(1)
                         : "0.0"}
                     </span>
-                    <span className="text-[14px] text-[#b58200]">dari 5</span>
+                    <span className="text-[13px] text-[#757575]">/ 5</span>
                   </div>
-                  <div className="text-[#f5b301] text-[18px] tracking-wider mt-1">
-                    {"★".repeat(Math.round(reviewsData.average_rating || 0))}
-                    <span className="text-[#e5e5e5]">
-                      {"★".repeat(
-                        5 - Math.round(reviewsData.average_rating || 0)
-                      )}
-                    </span>
+                  <div className="mt-1.5 flex justify-center md:justify-start">
+                    <StarRow
+                      rating={reviewsData.average_rating}
+                      size="w-4 h-4"
+                    />
                   </div>
-                  <div className="text-[12px] text-[#888] mt-1">
+                  <div className="text-[12px] text-[#757575] tabular-nums mt-1">
                     {reviewsData.total_reviews} ulasan pembeli
                   </div>
                 </div>
@@ -1852,16 +1996,16 @@ export default function ProductDetail() {
               </div>
 
               {filteredReviews.length === 0 ? (
-                <div className="py-10 text-center space-y-1.5">
-                  <p className="text-[14px] text-[#555]">
+                <div className="py-10 text-center space-y-1">
+                  <p className="text-[13.5px] text-[#444]">
                     {reviewsData.total_reviews === 0
                       ? "Belum ada penilaian untuk produk ini."
                       : "Tidak ada ulasan untuk filter bintang ini."}
                   </p>
                   {reviewsData.total_reviews === 0 && (
-                    <p className="text-[12px] text-[#999]">
+                    <p className="text-[12px] text-[#888]">
                       Beli produk ini dan selesaikan pesanan untuk menjadi
-                      pengulas pertama!
+                      pengulas pertama.
                     </p>
                   )}
                 </div>
@@ -1874,12 +2018,12 @@ export default function ProductDetail() {
                     >
                       {rev.user?.avatar ? (
                         <img
-                          src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${rev.user.avatar}`}
+                          src={`${STORAGE_URL}/${rev.user.avatar}`}
                           alt={rev.user?.name}
-                          className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover border border-[#ececec] shrink-0"
+                          className="w-9 h-9 rounded-full object-cover border border-[#ececec] shrink-0"
                         />
                       ) : (
-                        <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-[#e6f2ea] text-[#2e7d4f] font-semibold text-[14px] flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-[#eef6f1] text-[#2e7d4f] font-semibold text-[13.5px] flex items-center justify-center shrink-0">
                           {(rev.user?.name || "P").charAt(0).toUpperCase()}
                         </div>
                       )}
@@ -1889,48 +2033,45 @@ export default function ProductDetail() {
                           {rev.user?.name || "Pembeli KebunKita"}
                         </div>
 
-                        <div className="text-[#f5b301] text-[12px] tracking-wide">
-                          {"★".repeat(rev.rating)}
-                          <span className="text-[#e5e5e5]">
-                            {"★".repeat(5 - rev.rating)}
-                          </span>
-                        </div>
-
-                        <div className="text-[12px] text-[#999]">
-                          {rev.created_at
-                            ? new Date(rev.created_at).toLocaleDateString(
+                        <div className="flex items-center gap-2">
+                          <StarRow rating={rev.rating} size="w-3 h-3" />
+                          {rev.created_at && (
+                            <span className="text-[11.5px] text-[#888]">
+                              {new Date(rev.created_at).toLocaleDateString(
                                 "id-ID",
                                 {
                                   day: "numeric",
-                                  month: "long",
+                                  month: "short",
                                   year: "numeric",
                                   hour: "2-digit",
                                   minute: "2-digit",
                                 }
-                              )
-                            : ""}
+                              )}
+                            </span>
+                          )}
                         </div>
 
                         {rev.comment && (
-                          <p className="text-[13px] md:text-[14px] text-[#444] leading-relaxed pt-1 whitespace-pre-line">
+                          <p className="text-[13px] md:text-[13.5px] text-[#333] leading-relaxed pt-1 whitespace-pre-line">
                             {rev.comment}
                           </p>
                         )}
 
                         {rev.image && (
-                          <a
-                            href={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${rev.image}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-block pt-1.5"
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewImage(`${STORAGE_URL}/${rev.image}`)
+                            }
+                            className="inline-block pt-1.5 cursor-zoom-in"
                             title="Klik untuk memperbesar foto ulasan"
                           >
                             <img
-                              src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${rev.image}`}
+                              src={`${STORAGE_URL}/${rev.image}`}
                               alt="Foto Ulasan Pembeli"
-                              className="w-20 h-20 md:w-24 md:h-24 object-cover rounded-[3px] border border-[#ececec] hover:opacity-90"
+                              className="w-20 h-20 md:w-24 md:h-24 object-cover rounded-[4px] border border-[#e8e8e8] hover:opacity-90"
                             />
-                          </a>
+                          </button>
                         )}
                       </div>
                     </div>
@@ -1943,7 +2084,7 @@ export default function ProductDetail() {
       </main>
 
       {/* FOOTER */}
-      <footer className="bg-white border-t border-[#ececec] mt-6 py-4 pb-20 md:pb-4 px-4 text-center text-[12px] text-[#999]">
+      <footer className="bg-white border-t border-[#e5e5e5] mt-8 py-4 pb-20 md:pb-4 px-4 text-center text-[12px] text-[#888]">
         © {new Date().getFullYear()} KebunKita. Bunga, tanaman hias, dan bibit
         buah langsung dari kebun penjualnya.
       </footer>
@@ -1954,19 +2095,20 @@ export default function ProductDetail() {
           <button
             type="button"
             onClick={handleChatSeller}
-            className="w-20 flex items-center justify-center border-r border-[#e5e5e5] text-[#2e7d4f] text-[13px] active:bg-[#e6f2ea] shrink-0"
+            className="w-20 flex flex-col items-center justify-center gap-0.5 border-r border-[#e5e5e5] text-[#2e7d4f] text-[11px] font-medium active:bg-[#eef6f1] shrink-0"
           >
-            Chat
+            <MessageCircle className="w-4 h-4" />
+            <span>Chat</span>
           </button>
 
           <button
             type="button"
             onClick={handleAddToCartOnly}
             disabled={addingToCart || maxStock <= 0}
-            className={`flex-1 flex items-center justify-center border-r border-[#e5e5e5] text-[13px] transition-colors disabled:opacity-50 ${
+            className={`flex-1 flex items-center justify-center border-r border-[#e5e5e5] text-[13px] font-medium transition-colors disabled:opacity-50 ${
               addedSuccess
-                ? "bg-[#cde5d6] text-[#1f5c39]"
-                : "bg-[#e6f2ea] text-[#2e7d4f] active:bg-[#d6eadd]"
+                ? "bg-[#dceee2] text-[#1f5c39]"
+                : "bg-[#eef6f1] text-[#2e7d4f] active:bg-[#e1efe6]"
             }`}
           >
             {addedSuccess
@@ -1980,80 +2122,81 @@ export default function ProductDetail() {
             type="button"
             onClick={handleOpenBuyNow}
             disabled={maxStock <= 0}
-            className="flex-1 bg-[#c2336f] active:bg-[#a82a5e] text-white text-[13px] flex items-center justify-center disabled:bg-[#bbb]"
+            className="flex-1 bg-[#2e7d4f] active:bg-[#24663f] text-white text-[13px] font-semibold flex items-center justify-center disabled:bg-[#cfcfcf]"
           >
             {maxStock <= 0 ? "Stok Habis" : "Beli Sekarang"}
           </button>
         </div>
       )}
 
+      {/* MODAL PREVIEW FOTO (Produk & Ulasan) */}
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setPreviewImage(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setPreviewImage(null)}
+            aria-label="Tutup foto"
+            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={previewImage}
+            alt="Preview"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[88vh] object-contain rounded-[4px]"
+          />
+        </div>
+      )}
+
       {/* MODAL CHECKOUT BELI LANGSUNG */}
       {showBuyNowModal && product && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4">
-          <div className="bg-[#f5f5f5] w-full max-w-[560px] rounded-t-[6px] sm:rounded-[4px] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4"
+          onClick={() => !buyingNow && setShowBuyNowModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#f5f5f5] w-full max-w-[560px] rounded-t-[6px] sm:rounded-[6px] shadow-xl overflow-hidden flex flex-col max-h-[92vh]"
+          >
             {/* Header Modal */}
             <div className="bg-white px-5 py-3.5 border-b border-[#e8e8e8] flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2.5">
-                <span className="w-1 h-4 bg-[#2e7d4f] rounded-full"></span>
-                <h3 className="font-semibold text-[16px] text-[#222]">
-                  Checkout Pesanan
-                </h3>
-              </div>
+              <h3 className="font-semibold text-[15.5px] text-[#222]">
+                Checkout Pesanan
+              </h3>
               <button
                 type="button"
                 onClick={() => !buyingNow && setShowBuyNowModal(false)}
                 aria-label="Tutup"
-                className="w-8 h-8 rounded-full hover:bg-[#f2f2f2] text-[#666] hover:text-[#222] flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-[4px] hover:bg-[#f2f2f2] text-[#666] hover:text-[#222] flex items-center justify-center transition-colors"
               >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Body Scrollable */}
             <div className="overflow-y-auto space-y-2.5 p-2.5 sm:p-3.5">
               {/* 1. Alamat Pengiriman */}
-              <div className="bg-white rounded-[3px] border border-[#ebebeb] overflow-hidden">
+              <div className="bg-white rounded-[4px] border border-[#e8e8e8] overflow-hidden">
                 <div
                   className="h-[3px] w-full"
                   style={{
                     backgroundImage:
-                      "repeating-linear-gradient(45deg, #2e7d4f, #2e7d4f 16px, transparent 16px, transparent 22px, #c2336f 22px, #c2336f 38px, transparent 38px, transparent 44px)",
+                      "repeating-linear-gradient(45deg, #2e7d4f, #2e7d4f 16px, transparent 16px, transparent 22px, #d97706 22px, #d97706 38px, transparent 38px, transparent 44px)",
                   }}
                 />
                 <div className="p-3.5 sm:p-4">
                   <div className="flex items-center gap-1.5 text-[#2e7d4f] text-[13px] font-semibold mb-1.5">
-                    <svg
-                      className="w-4 h-4 shrink-0"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M12 21s-6-5.686-6-10a6 6 0 1112 0c0 4.314-6 10-6 10z"
-                      />
-                      <circle cx="12" cy="11" r="2.2" />
-                    </svg>
+                    <MapPin className="w-4 h-4 shrink-0" />
                     <span>Alamat Pengiriman</span>
                   </div>
-                  <div className="pl-5.5 text-[13px] space-y-0.5">
+                  <div className="pl-[22px] text-[13px] space-y-0.5">
                     <div className="font-semibold text-[#222]">
                       {user?.name}{" "}
-                      <span className="font-normal text-[#666]">
+                      <span className="font-normal text-[#666] tabular-nums">
                         | {user?.phone}
                       </span>
                     </div>
@@ -2065,29 +2208,17 @@ export default function ProductDetail() {
               </div>
 
               {/* 2. Produk Dipesan */}
-              <div className="bg-white rounded-[3px] border border-[#ebebeb] p-3.5 sm:p-4 space-y-3">
-                <div className="flex items-center justify-between text-[12px] pb-2.5 border-b border-[#f2f2f2]">
-                  <div className="flex items-center gap-1.5 font-medium text-[#222]">
-                    <svg
-                      className="w-3.5 h-3.5 text-[#2e7d4f]"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M3 9l1.5-5h15L21 9M4 9v10a1 1 0 001 1h14a1 1 0 001-1V9M9 20v-6h6v6"
-                      />
-                    </svg>
-                    <span>
+              <div className="bg-white rounded-[4px] border border-[#e8e8e8] p-3.5 sm:p-4 space-y-3">
+                <div className="flex items-center justify-between text-[12px] pb-2.5 border-b border-[#f0f0f0]">
+                  <div className="flex items-center gap-1.5 font-medium text-[#222] min-w-0">
+                    <Store className="w-3.5 h-3.5 text-[#2e7d4f] shrink-0" />
+                    <span className="truncate">
                       {product.shop?.shop_name ||
                         product.farmer?.name ||
                         "KebunKita Official"}
                     </span>
                   </div>
-                  <span className="text-[#888]">
+                  <span className="text-[#888] tabular-nums shrink-0">
                     Stok: {maxStock} {product.unit || "pot"}
                   </span>
                 </div>
@@ -2095,12 +2226,12 @@ export default function ProductDetail() {
                 <div className="flex items-start gap-3">
                   {product.image ? (
                     <img
-                      src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${product.image}`}
+                      src={`${STORAGE_URL}/${product.image}`}
                       alt={product.name}
-                      className="w-16 h-16 rounded-[2px] object-cover border border-[#ececec] shrink-0"
+                      className="w-16 h-16 rounded-[4px] object-cover border border-[#e8e8e8] shrink-0"
                     />
                   ) : (
-                    <div className="w-16 h-16 bg-[#f2f2f0] rounded-[2px] shrink-0"></div>
+                    <div className="w-16 h-16 bg-[#f2f2f2] rounded-[4px] shrink-0" />
                   )}
 
                   <div className="flex-1 min-w-0">
@@ -2112,18 +2243,19 @@ export default function ProductDetail() {
                     </div>
 
                     <div className="flex items-center justify-between gap-2 mt-2.5">
-                      <span className="text-[14px] font-semibold text-[#c2336f]">
-                        Rp {Number(product.price).toLocaleString("id-ID")}
+                      <span className="text-[14px] font-bold text-[#1f1f1f] tabular-nums">
+                        Rp{Number(product.price).toLocaleString("id-ID")}
                       </span>
 
-                      <div className="flex items-center border border-[#d8d8d8] rounded-[2px] bg-white overflow-hidden">
+                      <div className="flex items-center border border-[#d4d4d4] rounded-[4px] bg-white overflow-hidden">
                         <button
                           type="button"
                           onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                           disabled={buyingNow || quantity <= 1}
-                          className={`${qtyBtn} border-r border-[#d8d8d8]`}
+                          className={`${qtyBtn} border-r border-[#d4d4d4]`}
+                          aria-label="Kurangi jumlah"
                         >
-                          −
+                          <Minus className="w-3 h-3" />
                         </button>
                         <input
                           type="number"
@@ -2138,7 +2270,7 @@ export default function ProductDetail() {
                             );
                             setQuantity(val);
                           }}
-                          className="w-10 h-7 text-center text-[13px] text-[#222] focus:outline-none"
+                          className="w-10 h-7 text-center text-[13px] tabular-nums text-[#222] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         />
                         <button
                           type="button"
@@ -2146,9 +2278,10 @@ export default function ProductDetail() {
                             setQuantity((q) => Math.min(maxStock, q + 1))
                           }
                           disabled={buyingNow || quantity >= maxStock}
-                          className={`${qtyBtn} border-l border-[#d8d8d8]`}
+                          className={`${qtyBtn} border-l border-[#d4d4d4]`}
+                          aria-label="Tambah jumlah"
                         >
-                          +
+                          <Plus className="w-3 h-3" />
                         </button>
                       </div>
                     </div>
@@ -2157,7 +2290,7 @@ export default function ProductDetail() {
               </div>
 
               {/* 3. Opsi Pengiriman */}
-              <div className="bg-white rounded-[3px] border border-[#ebebeb] p-3.5 sm:p-4 space-y-2.5">
+              <div className="bg-white rounded-[4px] border border-[#e8e8e8] p-3.5 sm:p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-semibold text-[#222]">
                     Opsi Pengiriman
@@ -2175,7 +2308,7 @@ export default function ProductDetail() {
                         key={opt.code}
                         type="button"
                         onClick={() => setShippingCourier(opt.code)}
-                        className={`p-3 rounded-[2px] border text-left transition-all flex items-start justify-between gap-2 ${
+                        className={`p-3 rounded-[4px] border text-left transition-colors flex items-start justify-between gap-2 ${
                           isSelected
                             ? "border-[#2e7d4f] bg-[#f4faf6]"
                             : "border-[#e2e2e2] bg-white hover:border-[#2e7d4f]"
@@ -2194,23 +2327,14 @@ export default function ProductDetail() {
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[13px] font-semibold text-[#222]">
-                            Rp {opt.cost.toLocaleString("id-ID")}
+                          <span className="text-[13px] font-semibold text-[#222] tabular-nums">
+                            Rp{opt.cost.toLocaleString("id-ID")}
                           </span>
                           {isSelected && (
-                            <svg
+                            <Check
                               className="w-4 h-4 text-[#2e7d4f]"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2.5"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                d="M5 13l4 4L19 7"
-                              />
-                            </svg>
+                              strokeWidth={2.5}
+                            />
                           )}
                         </div>
                       </button>
@@ -2219,35 +2343,15 @@ export default function ProductDetail() {
                 </div>
               </div>
 
-              {/* 4. VOUCHER (Dual-Slot ala Shopee) */}
-              <div className="bg-white rounded-[3px] border border-[#ebebeb] overflow-hidden">
+              {/* 4. VOUCHER (Dual-Slot) */}
+              <div className="bg-white rounded-[4px] border border-[#e8e8e8] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setShowVoucherPicker((prev) => !prev)}
-                  className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2 hover:bg-[#f4faf6]/60 transition-colors text-left cursor-pointer"
+                  className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2 hover:bg-[#fafafa] transition-colors text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="w-6 h-6 rounded-[3px] bg-[#e6f2ea] text-[#2e7d4f] flex items-center justify-center shrink-0">
-                      <svg
-                        className="w-4 h-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M4 7a2 2 0 012-2h12a2 2 0 012 2v2.5a2.5 2.5 0 000 5V17a2 2 0 01-2 2H6a2 2 0 01-2-2v-2.5a2.5 2.5 0 000-5V7z"
-                        />
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeDasharray="2 2"
-                          d="M10 5v14"
-                        />
-                      </svg>
-                    </span>
+                    <Ticket className="w-4 h-4 text-[#2e7d4f] shrink-0" />
                     <span className="text-[13px] font-semibold text-[#222]">
                       Voucher KebunKita
                     </span>
@@ -2259,7 +2363,7 @@ export default function ProductDetail() {
                       <>
                         {resolvedVoucherState.activeShippingVoucher && (
                           <VoucherTicketBadge
-                            text={`Gratis Ongkir (-Rp ${shippingDiscountDirect.toLocaleString(
+                            text={`Gratis Ongkir (-Rp${shippingDiscountDirect.toLocaleString(
                               "id-ID"
                             )})`}
                             variant="green"
@@ -2267,10 +2371,13 @@ export default function ProductDetail() {
                         )}
                         {resolvedVoucherState.activeDiscountVoucher && (
                           <VoucherTicketBadge
-                            text={`Diskon 3% (-Rp ${promoDiscountDirect.toLocaleString(
+                            text={`${
+                              resolvedVoucherState.activeDiscountVoucher
+                                .badge || "Diskon"
+                            } (-Rp${promoDiscountDirect.toLocaleString(
                               "id-ID"
                             )})`}
-                            variant="magenta"
+                            variant="amber"
                           />
                         )}
                       </>
@@ -2285,26 +2392,16 @@ export default function ProductDetail() {
                       </span>
                     )}
 
-                    <svg
-                      className={`w-4 h-4 text-[#2e7d4f] shrink-0 transition-transform ${
+                    <ChevronRight
+                      className={`w-4 h-4 text-[#888] shrink-0 transition-transform ${
                         showVoucherPicker ? "rotate-90" : ""
                       }`}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M9 5l7 7-7 7"
-                      />
-                    </svg>
+                    />
                   </div>
                 </button>
 
                 {showVoucherPicker && (
-                  <div className="px-3.5 sm:px-4 pb-3.5 pt-2.5 border-t border-[#f2f2f2] bg-[#f5f5f5] space-y-3">
+                  <div className="px-3.5 sm:px-4 pb-3.5 pt-2.5 border-t border-[#f0f0f0] bg-[#f5f5f5] space-y-3">
                     {resolvedVoucherState.eligibleVouchers.length > 0 && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -2339,7 +2436,7 @@ export default function ProductDetail() {
 
                     {resolvedVoucherState.ineligibleVouchers.length > 0 && (
                       <div className="space-y-2">
-                        <div className="text-[12px] font-semibold text-[#444]">
+                        <div className="text-[12px] font-semibold text-[#555]">
                           Voucher Tidak Berlaku
                         </div>
                         {resolvedVoucherState.ineligibleVouchers.map((v) => (
@@ -2361,10 +2458,10 @@ export default function ProductDetail() {
                           setSelectedDiscountVoucherCode("NONE");
                           setShowVoucherPicker(false);
                         }}
-                        className={`w-full px-2.5 py-2 rounded-[2px] border text-[12px] text-center transition-colors ${
+                        className={`w-full px-2.5 py-2 rounded-[4px] border text-[12px] text-center transition-colors ${
                           resolvedVoucherState.isNoneSelected
-                            ? "border-[#2e7d4f] bg-[#e6f2ea] text-[#2e7d4f] font-medium"
-                            : "border-[#e0e0e0] bg-white text-[#666] hover:text-[#222]"
+                            ? "border-[#2e7d4f] bg-[#eef6f1] text-[#2e7d4f] font-medium"
+                            : "border-[#dcdcdc] bg-white text-[#666] hover:text-[#222]"
                         }`}
                       >
                         Jangan gunakan voucher
@@ -2375,7 +2472,7 @@ export default function ProductDetail() {
               </div>
 
               {/* 5. Metode Pembayaran */}
-              <div className="bg-white rounded-[3px] border border-[#ebebeb] p-3.5 sm:p-4 space-y-3">
+              <div className="bg-white rounded-[4px] border border-[#e8e8e8] p-3.5 sm:p-4 space-y-3">
                 <div className="text-[13px] font-semibold text-[#222]">
                   Metode Pembayaran
                 </div>
@@ -2402,7 +2499,7 @@ export default function ProductDetail() {
                         type="button"
                         disabled={!m.enabled}
                         onClick={() => handleSelectDirectMethod(m.id)}
-                        className={`relative h-10 px-2 text-[12px] sm:text-[13px] rounded-[2px] border transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                        className={`h-10 px-2 text-[12px] sm:text-[13px] rounded-[4px] border transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                           !m.enabled
                             ? "border-[#e8e8e8] bg-[#f7f7f7] text-[#aaa] cursor-not-allowed line-through"
                             : active
@@ -2450,7 +2547,7 @@ export default function ProductDetail() {
                 )}
 
                 {paymentMethod !== "tunai" && (
-                  <p className="text-[11px] text-[#777] leading-relaxed">
+                  <p className="text-[11px] text-[#757575] leading-relaxed">
                     Dana ditampung aman oleh sistem rekening bersama{" "}
                     <span className="font-medium text-[#2e7d4f]">
                       KebunKita
@@ -2461,8 +2558,8 @@ export default function ProductDetail() {
               </div>
 
               {/* 6. Rincian Pembayaran */}
-              <div className="bg-white rounded-[3px] border border-[#ebebeb] p-3.5 sm:p-4 space-y-2 text-[12.5px]">
-                <div className="text-[13px] font-semibold text-[#222] pb-1.5 border-b border-[#f2f2f2]">
+              <div className="bg-white rounded-[4px] border border-[#e8e8e8] p-3.5 sm:p-4 space-y-2 text-[12.5px]">
+                <div className="text-[13px] font-semibold text-[#222] pb-1.5 border-b border-[#f0f0f0]">
                   Rincian Pembayaran
                 </div>
 
@@ -2470,15 +2567,15 @@ export default function ProductDetail() {
                   <span>
                     Subtotal untuk Produk ({quantity} {product.unit || "pot"})
                   </span>
-                  <span className="text-[#222]">
-                    Rp {subtotalDirect.toLocaleString("id-ID")}
+                  <span className="text-[#222] tabular-nums">
+                    Rp{subtotalDirect.toLocaleString("id-ID")}
                   </span>
                 </div>
 
                 <div className="flex justify-between text-[#666]">
                   <span>Subtotal Pengiriman ({activeShippingOption.name})</span>
-                  <span className="text-[#222]">
-                    Rp {shippingCostDirect.toLocaleString("id-ID")}
+                  <span className="text-[#222] tabular-nums">
+                    Rp{shippingCostDirect.toLocaleString("id-ID")}
                   </span>
                 </div>
 
@@ -2488,34 +2585,34 @@ export default function ProductDetail() {
                       {resolvedVoucherState.shippingLabel ||
                         "Diskon Ongkos Kirim"}
                     </span>
-                    <span className="shrink-0">
-                      -Rp {shippingDiscountDirect.toLocaleString("id-ID")}
+                    <span className="shrink-0 tabular-nums">
+                      -Rp{shippingDiscountDirect.toLocaleString("id-ID")}
                     </span>
                   </div>
                 )}
 
                 {promoDiscountDirect > 0 && (
-                  <div className="flex justify-between text-[#c2336f] gap-3">
+                  <div className="flex justify-between text-[#b45309] gap-3">
                     <span className="truncate">
                       {resolvedVoucherState.discountLabel || "Diskon Produk"}
                     </span>
-                    <span className="shrink-0">
-                      -Rp {promoDiscountDirect.toLocaleString("id-ID")}
+                    <span className="shrink-0 tabular-nums">
+                      -Rp{promoDiscountDirect.toLocaleString("id-ID")}
                     </span>
                   </div>
                 )}
 
                 <div className="flex justify-between text-[#666]">
                   <span>Biaya Layanan</span>
-                  <span className="text-[#222]">
-                    Rp {serviceFeeDirect.toLocaleString("id-ID")}
+                  <span className="text-[#222] tabular-nums">
+                    Rp{serviceFeeDirect.toLocaleString("id-ID")}
                   </span>
                 </div>
 
-                <div className="pt-2 border-t border-[#f2f2f2] flex justify-between items-center font-semibold text-[13.5px]">
+                <div className="pt-2 border-t border-[#f0f0f0] flex justify-between items-center font-semibold text-[13.5px]">
                   <span className="text-[#222]">Total Pembayaran</span>
-                  <span className="text-[#c2336f]">
-                    Rp {grandTotalDirect.toLocaleString("id-ID")}
+                  <span className="text-[#1f1f1f] tabular-nums">
+                    Rp{grandTotalDirect.toLocaleString("id-ID")}
                   </span>
                 </div>
               </div>
@@ -2527,12 +2624,12 @@ export default function ProductDetail() {
                 <div className="text-[11.5px] text-[#666]">
                   Total Pembayaran
                 </div>
-                <div className="text-[19px] font-bold text-[#c2336f] leading-tight">
-                  Rp {grandTotalDirect.toLocaleString("id-ID")}
+                <div className="text-[19px] font-bold text-[#1f1f1f] tabular-nums leading-tight">
+                  Rp{grandTotalDirect.toLocaleString("id-ID")}
                 </div>
                 {totalSavedDirect > 0 && (
-                  <div className="text-[11px] text-[#2e7d4f] font-medium">
-                    Hemat Rp {totalSavedDirect.toLocaleString("id-ID")}
+                  <div className="text-[11px] text-[#2e7d4f] font-medium tabular-nums">
+                    Hemat Rp{totalSavedDirect.toLocaleString("id-ID")}
                   </div>
                 )}
               </div>
@@ -2541,10 +2638,10 @@ export default function ProductDetail() {
                 type="button"
                 onClick={handleConfirmBuyNow}
                 disabled={isDirectPayDisabled}
-                className={`px-7 h-10 rounded-[2px] text-[14px] font-medium text-white transition-colors shrink-0 ${
+                className={`px-7 h-10 rounded-[4px] text-[13.5px] font-semibold text-white transition-colors shrink-0 ${
                   isDirectPayDisabled
                     ? "bg-[#cfcfcf] cursor-not-allowed"
-                    : "bg-[#c2336f] hover:bg-[#a82a5e]"
+                    : "bg-[#2e7d4f] hover:bg-[#24663f]"
                 }`}
               >
                 {buyingNow ? "Memproses..." : "Buat Pesanan"}

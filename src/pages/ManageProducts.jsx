@@ -1,175 +1,165 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  MessageCircle,
+  Search,
+  X,
+  Plus,
+  Minus,
+  Package,
+  ClipboardList,
+  BarChart3,
+  Wallet,
+  Store,
+  User,
+  ImagePlus,
+  Pencil,
+  Trash2,
+  AlertTriangle,
+  Check,
+  Info,
+  Loader2,
+} from "lucide-react";
 import NotificationBell from "../components/NotificationBell";
 import MobileBottomNav from "../components/MobileBottomNav";
 
+const API_BASE = "https://lapaktani-backend.wasmer.app/api";
+const STORAGE_URL =
+  "https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani";
+
 const PAYMENT_METHODS = [
-  { id: "BRI", label: "Bank BRI", group: "bank", placeholder: "Contoh: 123401005678532" },
-  { id: "BCA", label: "Bank BCA", group: "bank", placeholder: "Contoh: 5420123456" },
-  { id: "Mandiri", label: "Bank Mandiri", group: "bank", placeholder: "Contoh: 1050012345678" },
-  { id: "BSI", label: "Bank BSI", group: "bank", placeholder: "Contoh: 7123456789" },
-  { id: "DANA", label: "DANA", group: "ewallet", placeholder: "Contoh: 081234567890" },
-  { id: "GoPay", label: "GoPay", group: "ewallet", placeholder: "Contoh: 081234567890" },
-  { id: "OVO", label: "OVO", group: "ewallet", placeholder: "Contoh: 081234567890" },
-  { id: "ShopeePay", label: "ShopeePay", group: "ewallet", placeholder: "Contoh: 081234567890" },
+  {
+    id: "BRI",
+    label: "Bank BRI",
+    group: "bank",
+    placeholder: "Contoh: 123401005678532",
+  },
+  {
+    id: "BCA",
+    label: "Bank BCA",
+    group: "bank",
+    placeholder: "Contoh: 5420123456",
+  },
+  {
+    id: "Mandiri",
+    label: "Bank Mandiri",
+    group: "bank",
+    placeholder: "Contoh: 1050012345678",
+  },
+  {
+    id: "BSI",
+    label: "Bank BSI",
+    group: "bank",
+    placeholder: "Contoh: 7123456789",
+  },
+  {
+    id: "DANA",
+    label: "DANA",
+    group: "ewallet",
+    placeholder: "Contoh: 081234567890",
+  },
+  {
+    id: "GoPay",
+    label: "GoPay",
+    group: "ewallet",
+    placeholder: "Contoh: 081234567890",
+  },
+  {
+    id: "OVO",
+    label: "OVO",
+    group: "ewallet",
+    placeholder: "Contoh: 081234567890",
+  },
+  {
+    id: "ShopeePay",
+    label: "ShopeePay",
+    group: "ewallet",
+    placeholder: "Contoh: 081234567890",
+  },
 ];
 
-function PaymentLogo({ code, className = "h-7 w-16" }) {
-  switch (code) {
-    case "BRI":
-      return (
-        <svg viewBox="0 0 96 36" className={className} aria-label="Bank BRI">
-          <rect width="96" height="36" rx="4" fill="#00529C" />
-          <text
-            x="48"
-            y="24"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontFamily="Arial, sans-serif"
-            fontWeight="800"
-            fontSize="18"
-            letterSpacing="1"
-          >
-            BRI
-          </text>
-        </svg>
-      );
-    case "BCA":
-      return (
-        <svg viewBox="0 0 96 36" className={className} aria-label="Bank BCA">
-          <rect width="96" height="36" rx="4" fill="#0060AF" />
-          <text
-            x="48"
-            y="24"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontFamily="Arial, sans-serif"
-            fontWeight="800"
-            fontSize="18"
-            letterSpacing="1"
-          >
-            BCA
-          </text>
-        </svg>
-      );
-    case "Mandiri":
-      return (
-        <svg viewBox="0 0 96 36" className={className} aria-label="Bank Mandiri">
-          <rect width="96" height="36" rx="4" fill="#003D79" />
-          <path d="M12 10 Q48 4 84 10 L80 13 Q48 8 16 13 Z" fill="#FFB81C" />
-          <text
-            x="48"
-            y="26"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontFamily="Arial, sans-serif"
-            fontWeight="700"
-            fontSize="14"
-          >
-            mandiri
-          </text>
-        </svg>
-      );
-    case "BSI":
-      return (
-        <svg viewBox="0 0 96 36" className={className} aria-label="Bank BSI">
-          <rect width="96" height="36" rx="4" fill="#00A39D" />
-          <circle cx="72" cy="11" r="3" fill="#F59E0B" />
-          <text
-            x="44"
-            y="24"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontFamily="Arial, sans-serif"
-            fontWeight="800"
-            fontSize="17"
-            letterSpacing="0.5"
-          >
-            BSI
-          </text>
-        </svg>
-      );
-    case "DANA":
-      return (
-        <svg viewBox="0 0 96 36" className={className} aria-label="DANA">
-          <rect width="96" height="36" rx="4" fill="#118EEA" />
-          <circle cx="20" cy="18" r="6" fill="#FFFFFF" />
-          <circle cx="20" cy="18" r="2.8" fill="#118EEA" />
-          <text
-            x="56"
-            y="23"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontFamily="Arial, sans-serif"
-            fontWeight="800"
-            fontSize="14"
-            letterSpacing="0.5"
-          >
-            DANA
-          </text>
-        </svg>
-      );
-    case "GoPay":
-      return (
-        <svg viewBox="0 0 96 36" className={className} aria-label="GoPay">
-          <rect width="96" height="36" rx="4" fill="#00AED6" />
-          <circle cx="20" cy="18" r="6" fill="#FFFFFF" />
-          <circle cx="20" cy="18" r="2.5" fill="#00AED6" />
-          <text
-            x="57"
-            y="23"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontFamily="Arial, sans-serif"
-            fontWeight="800"
-            fontSize="14"
-          >
-            gopay
-          </text>
-        </svg>
-      );
-    case "OVO":
-      return (
-        <svg viewBox="0 0 96 36" className={className} aria-label="OVO">
-          <rect width="96" height="36" rx="4" fill="#4C3494" />
-          <text
-            x="48"
-            y="24"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontFamily="Arial, sans-serif"
-            fontWeight="800"
-            fontSize="17"
-            letterSpacing="1.5"
-          >
-            OVO
-          </text>
-        </svg>
-      );
-    case "ShopeePay":
-      return (
-        <svg viewBox="0 0 96 36" className={className} aria-label="ShopeePay">
-          <rect width="96" height="36" rx="4" fill="#EE4D2D" />
-          <text
-            x="48"
-            y="22"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontFamily="Arial, sans-serif"
-            fontWeight="700"
-            fontSize="12.5"
-          >
-            ShopeePay
-          </text>
-        </svg>
-      );
-    default:
-      return (
-        <span className="inline-block px-2.5 py-1 bg-[#2e7d4f] text-white text-[12px] font-semibold rounded-[3px]">
-          {code}
-        </span>
-      );
+const ALLOWED_BANKS = PAYMENT_METHODS.map((m) => m.id);
+
+const PAYMENT_LOGOS = {
+  BRI: "https://upload.wikimedia.org/wikipedia/commons/6/68/BANK_BRI_logo.svg",
+  BCA: "https://upload.wikimedia.org/wikipedia/commons/5/5c/Bank_Central_Asia.svg",
+  Mandiri:
+    "https://upload.wikimedia.org/wikipedia/commons/a/ad/Bank_Mandiri_logo_2016.svg",
+  BSI: "https://upload.wikimedia.org/wikipedia/commons/a/a0/Bank_Syariah_Indonesia.svg",
+  DANA: "https://upload.wikimedia.org/wikipedia/commons/7/72/Logo_dana_blue.svg",
+  OVO: "https://upload.wikimedia.org/wikipedia/commons/e/eb/Logo_ovo_purple.svg",
+  ShopeePay: "https://upload.wikimedia.org/wikipedia/commons/f/fe/Shopee.svg",
+};
+
+function GoPayLogo({ size = "md" }) {
+  const isLg = size === "lg";
+  return (
+    <span className="inline-flex items-center gap-1.5 shrink-0 select-none">
+      <svg
+        className={isLg ? "w-5 h-5" : "w-4 h-4"}
+        viewBox="0 0 24 24"
+        fill="none"
+      >
+        <circle cx="12" cy="12" r="11" fill="#00AED6" />
+        <path
+          d="M7.5 10.5C7.5 9.67 8.17 9 9 9H15C15.83 9 16.5 9.67 16.5 10.5V14.5C16.5 15.33 15.83 16 15 16H9C8.17 16 7.5 15.33 7.5 14.5V10.5Z"
+          fill="#FFFFFF"
+        />
+        <circle cx="13.8" cy="12.5" r="1.2" fill="#00AED6" />
+      </svg>
+      <span
+        className={`font-extrabold tracking-tight text-[#00AED6] ${
+          isLg ? "text-[16px]" : "text-[14px]"
+        }`}
+      >
+        gopay
+      </span>
+    </span>
+  );
+}
+
+function PaymentLogo({ code, size = "md" }) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [code]);
+
+  if (code === "GoPay") {
+    return <GoPayLogo size={size} />;
   }
+
+  const logoUrl = PAYMENT_LOGOS[code];
+  const sizeClass =
+    size === "lg" ? "h-6 max-w-[96px]" : "h-5 max-w-[82px]";
+
+  if (!logoUrl || imgError) {
+    return (
+      <span className="inline-block px-2.5 py-1 bg-[#eef6f1] border border-[#cde3d5] text-[#2e7d4f] text-[12px] font-semibold rounded-[3px]">
+        {code}
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={logoUrl}
+      alt={code}
+      onError={() => setImgError(true)}
+      className={`${sizeClass} w-auto object-contain shrink-0`}
+    />
+  );
+}
+
+function resolvePublicUrl(path) {
+  if (!path) return "";
+  const raw = String(path).trim();
+  if (!raw) return "";
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  return `${STORAGE_URL}/${raw.replace(/^\/+/, "")}`;
 }
 
 export default function ManageProducts() {
@@ -198,29 +188,72 @@ export default function ManageProducts() {
   const [images, setImages] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
 
-  // Pengaturan Rekening Pencairan Toko (untuk transaksi pencairan saldo dari Admin)
+  // Pengaturan Rekening Pencairan Toko
   const [shopInfo, setShopInfo] = useState(null);
   const [bankName, setBankName] = useState("BRI");
   const [accountNumber, setAccountNumber] = useState("");
   const [accountHolder, setAccountHolder] = useState("");
   const [savingBank, setSavingBank] = useState(false);
 
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const imagePreviewsRef = useRef([]);
+
   const [toast, setToast] = useState({ show: false, message: "", type: "" });
+  const toastTimerRef = useRef(null);
 
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
-  const [user, setUser] = useState(() =>
-    JSON.parse(localStorage.getItem("user"))
-  );
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
+  });
 
-  const allowedBanks = PAYMENT_METHODS.map((m) => m.id);
+  useEffect(() => {
+    imagePreviewsRef.current = imagePreviews;
+  }, [imagePreviews]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      imagePreviewsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === "Escape") setIsMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [isMenuOpen]);
 
   const showToast = (message, type = "success") => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ show: true, message, type });
-    setTimeout(() => setToast({ show: false, message: "", type: "" }), 3200);
+    toastTimerRef.current = setTimeout(
+      () => setToast({ show: false, message: "", type: "" }),
+      3200
+    );
   };
 
   const handleLogout = () => {
+    setIsMenuOpen(false);
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     navigate("/login");
@@ -228,12 +261,9 @@ export default function ManageProducts() {
 
   const fetchCategories = async () => {
     try {
-      const res = await fetch(
-        "https://lapaktani-backend.wasmer.app/api/categories",
-        {
-          headers: { Accept: "application/json" },
-        }
-      );
+      const res = await fetch(`${API_BASE}/categories`, {
+        headers: { Accept: "application/json" },
+      });
       if (res.ok) {
         const result = await res.json();
         const list = Array.isArray(result.data)
@@ -253,18 +283,15 @@ export default function ManageProducts() {
 
   const fetchProducts = async () => {
     try {
-      const response = await fetch(
-        "https://lapaktani-backend.wasmer.app/api/farmer/products",
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-        }
-      );
+      const response = await fetch(`${API_BASE}/farmer/products`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      });
       const result = await response.json();
       if (result.success) {
-        setProducts(result.data);
+        setProducts(Array.isArray(result.data) ? result.data : []);
       }
     } catch (err) {
       console.error("Gagal mengambil data produk:", err);
@@ -275,15 +302,12 @@ export default function ManageProducts() {
 
   const fetchShopBankSettings = async () => {
     try {
-      const res = await fetch(
-        "https://lapaktani-backend.wasmer.app/api/my-shop",
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-        }
-      );
+      const res = await fetch(`${API_BASE}/my-shop`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      });
       const result = await res.json();
       const shop = result.success ? result.data : null;
 
@@ -294,8 +318,9 @@ export default function ManageProducts() {
       }
 
       setShopInfo(shop);
+      setAvatarFailed(false);
       setBankName(
-        allowedBanks.includes(shop.bank_name) ? shop.bank_name : "BRI"
+        ALLOWED_BANKS.includes(shop.bank_name) ? shop.bank_name : "BRI"
       );
       setAccountNumber(shop.account_number || "");
       setAccountHolder(shop.account_holder || "");
@@ -305,11 +330,10 @@ export default function ManageProducts() {
     }
   };
 
-  // Sinkronkan data user terbaru (termasuk avatar) dari server
   const fetchCurrentUser = async () => {
     if (!token) return;
     try {
-      const res = await fetch("https://lapaktani-backend.wasmer.app/api/user", {
+      const res = await fetch(`${API_BASE}/user`, {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
@@ -343,7 +367,7 @@ export default function ManageProducts() {
 
     const remainingSlots = 4 - images.length;
     if (remainingSlots <= 0) {
-      showToast("Maksimal 4 foto produk!", "error");
+      showToast("Maksimal 4 foto produk.", "error");
       e.target.value = "";
       return;
     }
@@ -351,7 +375,7 @@ export default function ManageProducts() {
     const validFiles = [];
     for (const file of selectedFiles.slice(0, remainingSlots)) {
       if (file.size > 2 * 1024 * 1024) {
-        showToast(`File "${file.name}" melebihi ukuran maksimal 2MB!`, "error");
+        showToast(`File "${file.name}" melebihi ukuran maksimal 2MB.`, "error");
         continue;
       }
       validFiles.push(file);
@@ -391,25 +415,24 @@ export default function ManageProducts() {
     setDescription("");
     setImages([]);
     setImagePreviews([]);
-    const inputEl = document.getElementById("imageInput");
-    if (inputEl) inputEl.value = "";
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !price) {
-      showToast("Nama produk dan harga wajib diisi!", "error");
+    if (!name.trim() || price === "") {
+      showToast("Nama produk dan harga wajib diisi.", "error");
       return;
     }
 
     if (stock === "" || Number(stock) < 0) {
-      showToast("Jumlah stok tidak boleh kurang dari 0!", "error");
+      showToast("Jumlah stok tidak boleh kurang dari 0.", "error");
       return;
     }
 
     setIsSubmitting(true);
     const formData = new FormData();
-    formData.append("name", name);
+    formData.append("name", name.trim());
     formData.append("price", price);
     formData.append("stock", parseInt(stock, 10));
     formData.append("unit", unit);
@@ -421,21 +444,18 @@ export default function ManageProducts() {
     });
 
     try {
-      const response = await fetch(
-        "https://lapaktani-backend.wasmer.app/api/farmer/products",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-          body: formData,
-        }
-      );
+      const response = await fetch(`${API_BASE}/farmer/products`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        body: formData,
+      });
 
       const data = await response.json();
       if (response.ok && data.success) {
-        showToast("Produk berhasil ditambahkan ke etalase toko!", "success");
+        showToast("Produk berhasil ditambahkan ke etalase toko.", "success");
         resetForm();
         await fetchProducts();
         setActiveSection("list");
@@ -459,7 +479,7 @@ export default function ManageProducts() {
     e.preventDefault();
     if (!bankName.trim() || !accountNumber.trim() || !accountHolder.trim()) {
       showToast(
-        "Bank/E-Wallet, Nomor Rekening, dan Atas Nama wajib diisi!",
+        "Bank/E-Wallet, Nomor Rekening, dan Atas Nama wajib diisi.",
         "error"
       );
       return;
@@ -467,27 +487,24 @@ export default function ManageProducts() {
 
     setSavingBank(true);
     try {
-      const response = await fetch(
-        "https://lapaktani-backend.wasmer.app/api/farmer/payouts/bank-account",
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            bank_name: bankName.trim(),
-            account_number: accountNumber.trim(),
-            account_holder: accountHolder.trim(),
-          }),
-        }
-      );
+      const response = await fetch(`${API_BASE}/farmer/payouts/bank-account`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          bank_name: bankName.trim(),
+          account_number: accountNumber.trim(),
+          account_holder: accountHolder.trim(),
+        }),
+      });
       const result = await response.json();
 
       if (response.ok && result.success) {
         showToast(
-          result.message || "Rekening pencairan toko berhasil disimpan!",
+          result.message || "Rekening pencairan toko berhasil disimpan.",
           "success"
         );
         fetchShopBankSettings();
@@ -500,7 +517,7 @@ export default function ManageProducts() {
           "error"
         );
       }
-    } catch (err) {
+    } catch {
       showToast("Terjadi kesalahan koneksi ke server.", "error");
     } finally {
       setSavingBank(false);
@@ -516,16 +533,13 @@ export default function ManageProducts() {
       return;
 
     try {
-      const response = await fetch(
-        `https://lapaktani-backend.wasmer.app/api/farmer/products/${id}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-        }
-      );
+      const response = await fetch(`${API_BASE}/farmer/products/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      });
       const data = await response.json();
       if (response.ok && data.success) {
         showToast(`"${productName}" berhasil dihapus dari etalase.`, "success");
@@ -547,11 +561,22 @@ export default function ManageProducts() {
     return found ? found.name : "Bunga";
   };
 
+  const getCategoryBadgeClass = (product) => {
+    const label = getCategoryName(product).toLowerCase();
+    if (String(product.category_id) === "4" || label.includes("buah")) {
+      return "bg-[#fffbeb] text-[#b45309] border-[#fde68a]";
+    }
+    if (String(product.category_id) === "1" || label.includes("bibit")) {
+      return "bg-[#eef6f1] text-[#2e7d4f] border-[#cde3d5]";
+    }
+    return "bg-[#f5f5f5] text-[#444] border-[#e0e0e0]";
+  };
+
   const filteredProducts = products.filter((p) => {
     const matchCat =
       filterCategory === "all" ||
       String(p.category_id) === String(filterCategory);
-    const matchSearch = p.name
+    const matchSearch = (p.name || "")
       .toLowerCase()
       .includes(searchProduct.toLowerCase());
     return matchCat && matchSearch;
@@ -573,47 +598,43 @@ export default function ManageProducts() {
 
   const bankIncomplete = !accountNumber || !accountHolder;
   const avatarPath = shopInfo?.logo || user?.avatar || shopInfo?.user?.avatar;
-  const avatarUrl = avatarPath
-    ? `https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${avatarPath}`
-    : null;
+  const avatarUrl = avatarPath ? resolvePublicUrl(avatarPath) : null;
   const displayShopName = shopInfo?.shop_name || user?.name || "Toko Penjual";
 
-  const topLink = "hover:opacity-75 transition-opacity";
-  const card = "bg-white rounded-[3px] border border-[#ececec]";
+  const topLink = "hover:opacity-80 transition-opacity whitespace-nowrap";
+  const card = "bg-white rounded-[4px] border border-[#e8e8e8]";
   const cardTitle =
-    "text-[15px] font-semibold text-[#222] border-b border-[#efefef] pb-3";
+    "text-[15px] font-semibold text-[#1f1f1f] border-b border-[#efefef] pb-3";
+  const sideGroup = "text-[11.5px] font-medium text-[#888] mb-1.5 px-3";
   const sideLink =
-    "block px-3 py-2 rounded-[3px] text-[13px] text-[#555] hover:bg-[#f5f5f5] hover:text-[#2e7d4f] transition-colors";
+    "flex items-center gap-2.5 px-3 py-2 rounded-[4px] text-[13px] text-[#555] hover:bg-[#f5f5f5] hover:text-[#2e7d4f] transition-colors";
   const sideBtn = (active) =>
-    `w-full text-left px-3 py-2 rounded-[3px] text-[13px] flex items-center justify-between transition-colors ${
+    `w-full text-left px-3 py-2 rounded-[4px] text-[13px] flex items-center justify-between gap-2 transition-colors ${
       active
-        ? "bg-[#e6f2ea] text-[#2e7d4f] font-medium"
+        ? "bg-[#eef6f1] text-[#2e7d4f] font-medium"
         : "text-[#555] hover:bg-[#f5f5f5] hover:text-[#2e7d4f]"
     }`;
-  const sideGroup = "text-[12px] text-[#999] mb-1.5 px-3";
   const rowLabel =
-    "md:col-span-3 text-[13px] md:text-[14px] text-[#555] md:text-right";
+    "md:col-span-3 text-[13px] md:text-[13.5px] text-[#555] md:text-right";
   const inputBase =
-    "w-full px-3.5 py-2.5 border border-[#d0d0d0] focus:border-[#2e7d4f] rounded-[3px] text-[13px] md:text-[14px] text-[#222] focus:outline-none";
+    "w-full px-3.5 py-2.5 border border-[#d4d4d4] focus:border-[#2e7d4f] rounded-[4px] text-[13px] md:text-[13.5px] text-[#222] focus:outline-none";
   const btnPrimary =
-    "px-5 py-2 bg-[#2e7d4f] hover:bg-[#276b43] disabled:bg-[#cfcfcf] text-white text-[13px] md:text-[14px] rounded-[3px] transition-colors";
+    "px-5 h-10 bg-[#2e7d4f] hover:bg-[#24663f] disabled:bg-[#cfcfcf] disabled:cursor-not-allowed text-white text-[13px] font-semibold rounded-[4px] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap";
   const btnOutline =
-    "px-5 py-2 bg-white border border-[#d0d0d0] hover:border-[#2e7d4f] text-[#444] hover:text-[#2e7d4f] text-[13px] md:text-[14px] rounded-[3px] transition-colors";
-  const dropZone =
-    "border-2 border-dashed border-[#d0d0d0] hover:border-[#2e7d4f] bg-[#fafafa] rounded-[3px] flex flex-col items-center justify-center cursor-pointer overflow-hidden transition-colors";
+    "px-5 h-10 bg-white border border-[#d4d4d4] hover:border-[#2e7d4f] text-[#444] hover:text-[#2e7d4f] text-[13px] font-medium rounded-[4px] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f5f5f5] text-[#222] pb-14 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-[#f5f5f5] text-[#222] pb-16 md:pb-0">
       {/* TOAST */}
       <div
-        className={`fixed top-16 md:top-20 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-md md:w-auto transition-all duration-300 ${
+        className={`fixed top-16 md:top-20 left-1/2 -translate-x-1/2 z-[70] w-[90%] max-w-md md:w-auto transition-all duration-300 ${
           toast.show
             ? "translate-y-0 opacity-100"
             : "-translate-y-6 opacity-0 pointer-events-none"
         }`}
       >
         <div
-          className={`px-5 py-2.5 rounded-[3px] shadow-lg text-[13px] text-center text-white ${
+          className={`px-4 py-2.5 rounded-[4px] shadow-md text-[13px] text-center text-white ${
             toast.type === "success" ? "bg-[#222]" : "bg-red-600"
           }`}
         >
@@ -621,97 +642,167 @@ export default function ManageProducts() {
         </div>
       </div>
 
-      {/* HEADER */}
+      {/* HEADER (seragam dengan ProductDetail.jsx, Cart.jsx & IncomingOrders.jsx) */}
       <header className="sticky top-0 z-40 bg-[#2e7d4f] text-white">
-        {/* Mobile: header ringkas */}
-        <div className="md:hidden px-3 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="hidden md:block border-b border-white/10">
+          <div className="max-w-[1200px] mx-auto px-4 h-8 flex justify-between items-center text-[12px]">
+            <div className="flex items-center gap-4">
+              <Link to="/" className={topLink}>
+                Beranda Pembeli
+              </Link>
+              <Link to="/incoming-orders" className={topLink}>
+                Pesanan Masuk
+              </Link>
+              <Link to="/analytics" className={topLink}>
+                Statistik Toko
+              </Link>
+            </div>
+
+            <div className="flex items-center gap-5">
+              <Link to="/my-orders" className={topLink}>
+                Pesanan Saya
+              </Link>
+              <NotificationBell />
+              <Link to="/chat" className={topLink}>
+                Chat
+              </Link>
+
+              <div className="relative" ref={menuRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsMenuOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 hover:opacity-85 transition-opacity"
+                  aria-expanded={isMenuOpen}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white text-[#2e7d4f] text-[11px] font-bold flex items-center justify-center shrink-0">
+                    {user?.name ? user.name.charAt(0).toUpperCase() : "S"}
+                  </span>
+                  <span className="max-w-[150px] truncate">
+                    {user?.name || "Akun Penjual"}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+                </button>
+
+                {isMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-48 bg-white text-[#222] rounded-[4px] border border-[#e0e0e0] shadow-md py-1 text-[13px] z-50">
+                    <Link
+                      to="/profile"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                    >
+                      Profil Saya
+                    </Link>
+                    <Link
+                      to="/my-orders"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                    >
+                      Pesanan Saya
+                    </Link>
+                    <Link
+                      to="/chat"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                    >
+                      Chat
+                    </Link>
+
+                    <div className="my-1 border-t border-[#efefef]" />
+                    <Link
+                      to="/manage-products"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5] font-medium text-[#2e7d4f]"
+                    >
+                      Kelola Produk
+                    </Link>
+                    <Link
+                      to="/incoming-orders"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                    >
+                      Pesanan Masuk
+                    </Link>
+                    <Link
+                      to="/analytics"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                    >
+                      Statistik Toko
+                    </Link>
+
+                    {user?.role === "admin" && (
+                      <>
+                        <div className="my-1 border-t border-[#efefef]" />
+                        <Link
+                          to="/admin"
+                          onClick={() => setIsMenuOpen(false)}
+                          className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                        >
+                          Admin Centre
+                        </Link>
+                      </>
+                    )}
+
+                    <div className="my-1 border-t border-[#efefef]" />
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full text-left px-3.5 py-2 text-red-600 hover:bg-red-50"
+                    >
+                      Keluar
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="max-w-[1200px] mx-auto px-3 md:px-4 py-2.5 md:py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
             <button
               type="button"
               onClick={handleMobileBack}
-              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-base shrink-0"
+              className="md:hidden w-8 h-8 rounded-[4px] hover:bg-white/10 flex items-center justify-center shrink-0"
               title="Kembali"
+              aria-label="Kembali"
             >
-              ←
+              <ArrowLeft className="w-5 h-5" />
             </button>
-            <span className="text-[16px] font-semibold truncate">
-              {sectionTitle}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <NotificationBell />
-            <Link
-              to="/chat"
-              className="p-1.5 text-white hover:opacity-85 transition-opacity"
-              title="Chat"
-            >
-              <svg
-                className="w-6 h-6"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                />
-              </svg>
-            </Link>
-          </div>
-        </div>
-
-        {/* Desktop: menu atas */}
-        <div className="hidden md:flex max-w-[1200px] mx-auto px-4 h-8 justify-between items-center text-[12px]">
-          <div className="flex items-center gap-4">
-            <Link to="/" className={topLink}>
-              Beranda Pembeli
-            </Link>
-            <Link to="/incoming-orders" className={topLink}>
-              Pesanan Masuk
-            </Link>
-            <Link to="/analytics" className={topLink}>
-              Statistik Toko
-            </Link>
-          </div>
-          <div className="flex items-center gap-4">
-            <Link to="/profile" className={topLink}>
-              {user?.name || "Akun Penjual"}
-            </Link>
-            <Link to="/chat" className={topLink}>
-              Chat
-            </Link>
-            <button onClick={handleLogout} className={topLink}>
-              Keluar
-            </button>
-          </div>
-        </div>
-
-        {/* Desktop: baris brand */}
-        <div className="hidden md:flex max-w-[1200px] mx-auto px-4 py-3 items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="text-[28px] font-bold tracking-tight leading-none"
+              className="hidden md:inline-block text-[26px] font-bold tracking-tight leading-none text-white shrink-0"
             >
               KebunKita
             </Link>
-            <span className="h-6 w-px bg-white/30"></span>
-            <span className="text-[18px] text-white/90">Seller Centre</span>
+            <span className="hidden md:inline-block h-5 w-px bg-white/30" />
+            <span className="text-[15px] md:text-[16px] text-white md:text-white/90 truncate">
+              <span className="md:hidden">{sectionTitle}</span>
+              <span className="hidden md:inline">Seller Centre</span>
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="md:hidden">
+              <NotificationBell />
+            </div>
+            <Link
+              to="/chat"
+              className="md:hidden p-1.5 text-white hover:opacity-80 transition-opacity"
+              title="Chat"
+              aria-label="Chat"
+            >
+              <MessageCircle className="w-5 h-5" strokeWidth={1.8} />
+            </Link>
             <Link
               to="/profile"
-              className="text-[13px] border border-white/50 hover:bg-white/10 px-4 py-1.5 rounded-[3px] transition-colors"
+              className="hidden md:inline-block text-[12.5px] font-medium border border-white/45 hover:bg-white/10 px-3.5 py-1.5 rounded-[4px] transition-colors"
             >
               Profil & Foto Kebun
             </Link>
             <Link
               to={user?.id ? `/shop/${user.id}` : "/"}
-              className="text-[13px] bg-white/15 hover:bg-white/25 px-4 py-1.5 rounded-[3px] transition-colors"
+              className="hidden md:inline-block text-[12.5px] font-medium bg-white/15 hover:bg-white/25 px-3.5 py-1.5 rounded-[4px] transition-colors"
             >
               Lihat Etalase Toko
             </Link>
@@ -719,26 +810,27 @@ export default function ManageProducts() {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-3 md:px-4 pt-3 md:pt-4">
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-2.5 md:px-4 pt-3 md:pt-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-start">
-          {/* SIDEBAR (desktop saja) */}
+          {/* SIDEBAR (desktop) */}
           <aside
             className={`hidden lg:block lg:col-span-3 ${card} p-4 space-y-4`}
           >
             <div className="flex items-center gap-3 pb-4 border-b border-[#efefef]">
-              {avatarUrl ? (
+              {avatarUrl && !avatarFailed ? (
                 <img
                   src={avatarUrl}
                   alt={displayShopName}
-                  className="w-11 h-11 rounded-full object-cover border border-[#ececec] shrink-0"
+                  onError={() => setAvatarFailed(true)}
+                  className="w-11 h-11 rounded-full object-cover border border-[#e5e5e5] shrink-0"
                 />
               ) : (
-                <div className="w-11 h-11 rounded-full bg-[#e6f2ea] text-[#2e7d4f] font-semibold text-[16px] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-[#eef6f1] border border-[#cde3d5] text-[#2e7d4f] font-bold text-[16px] flex items-center justify-center shrink-0">
                   {displayShopName.charAt(0).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0">
-                <div className="font-semibold text-[14px] truncate">
+                <div className="font-semibold text-[14px] text-[#222] truncate">
                   {displayShopName}
                 </div>
                 <div className="text-[12px] text-[#2e7d4f]">
@@ -755,8 +847,23 @@ export default function ManageProducts() {
                   onClick={() => setActiveSection("list")}
                   className={sideBtn(activeSection === "list")}
                 >
-                  <span>Produk Saya</span>
-                  <span className="text-[11px] bg-[#efefef] text-[#666] px-2 leading-5 rounded-full">
+                  <span className="inline-flex items-center gap-2.5">
+                    <Package
+                      className={`w-4 h-4 shrink-0 ${
+                        activeSection === "list"
+                          ? "text-[#2e7d4f]"
+                          : "text-[#757575]"
+                      }`}
+                    />
+                    <span>Produk Saya</span>
+                  </span>
+                  <span
+                    className={`text-[11px] font-semibold px-2 leading-5 rounded-full tabular-nums ${
+                      activeSection === "list"
+                        ? "bg-[#2e7d4f] text-white"
+                        : "bg-[#efefef] text-[#666]"
+                    }`}
+                  >
                     {products.length}
                   </span>
                 </button>
@@ -765,7 +872,16 @@ export default function ManageProducts() {
                   onClick={() => setActiveSection("add")}
                   className={sideBtn(activeSection === "add")}
                 >
-                  <span>Tambah Produk Baru</span>
+                  <span className="inline-flex items-center gap-2.5">
+                    <Plus
+                      className={`w-4 h-4 shrink-0 ${
+                        activeSection === "add"
+                          ? "text-[#2e7d4f]"
+                          : "text-[#757575]"
+                      }`}
+                    />
+                    <span>Tambah Produk Baru</span>
+                  </span>
                 </button>
               </div>
             </div>
@@ -774,13 +890,16 @@ export default function ManageProducts() {
               <div className={sideGroup}>Pesanan & Performa</div>
               <div className="space-y-0.5">
                 <Link to="/incoming-orders" className={sideLink}>
-                  Pesanan Masuk
+                  <ClipboardList className="w-4 h-4 shrink-0 text-[#757575]" />
+                  <span>Pesanan Masuk</span>
                 </Link>
                 <Link to="/analytics" className={sideLink}>
-                  Statistik & Saldo Toko
+                  <BarChart3 className="w-4 h-4 shrink-0 text-[#757575]" />
+                  <span>Statistik & Saldo Toko</span>
                 </Link>
                 <Link to="/chat" className={sideLink}>
-                  Chat Pembeli
+                  <MessageCircle className="w-4 h-4 shrink-0 text-[#757575]" />
+                  <span>Chat Pembeli</span>
                 </Link>
               </div>
             </div>
@@ -792,12 +911,21 @@ export default function ManageProducts() {
                 onClick={() => setActiveSection("bank")}
                 className={sideBtn(activeSection === "bank")}
               >
-                <span>Rekening Toko</span>
+                <span className="inline-flex items-center gap-2.5">
+                  <Wallet
+                    className={`w-4 h-4 shrink-0 ${
+                      activeSection === "bank"
+                        ? "text-[#2e7d4f]"
+                        : "text-[#757575]"
+                    }`}
+                  />
+                  <span>Rekening Toko</span>
+                </span>
                 {bankIncomplete && (
                   <span
-                    className="w-2 h-2 rounded-full bg-amber-500"
+                    className="w-2 h-2 rounded-full bg-amber-500 shrink-0"
                     title="Rekening pencairan belum diatur"
-                  ></span>
+                  />
                 )}
               </button>
             </div>
@@ -806,11 +934,13 @@ export default function ManageProducts() {
               <div className={sideGroup}>Toko & Profil</div>
               <div className="space-y-0.5">
                 <Link to="/profile" className={sideLink}>
-                  Edit Profil & Foto Kebun
+                  <User className="w-4 h-4 shrink-0 text-[#757575]" />
+                  <span>Edit Profil & Foto Kebun</span>
                 </Link>
                 {user?.id && (
                   <Link to={`/shop/${user.id}`} className={sideLink}>
-                    Lihat Etalase Publik
+                    <Store className="w-4 h-4 shrink-0 text-[#757575]" />
+                    <span>Lihat Etalase Publik</span>
                   </Link>
                 )}
               </div>
@@ -819,8 +949,8 @@ export default function ManageProducts() {
 
           {/* KONTEN UTAMA */}
           <div className="lg:col-span-9 space-y-3 min-w-0">
-            {/* TAB BAGIAN (di HP/tablet menggantikan sidebar) */}
-            <div
+            {/* TAB BAGIAN (HP/tablet) */}
+            <nav
               className={`lg:hidden ${card} flex overflow-x-auto no-scrollbar px-1`}
             >
               {[
@@ -832,15 +962,15 @@ export default function ManageProducts() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveSection(tab.id)}
-                  className={`px-3 md:px-4 py-3 text-[13px] whitespace-nowrap border-b-2 transition-colors flex items-center gap-1.5 ${
+                  className={`px-3 md:px-4 py-3 text-[13px] whitespace-nowrap border-b-2 transition-colors inline-flex items-center gap-1.5 tabular-nums ${
                     activeSection === tab.id
                       ? "border-[#2e7d4f] text-[#2e7d4f] font-semibold"
                       : "border-transparent text-[#555] hover:text-[#2e7d4f]"
                   }`}
                 >
-                  {tab.label}
+                  <span>{tab.label}</span>
                   {tab.dot && (
-                    <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
                   )}
                 </button>
               ))}
@@ -870,22 +1000,25 @@ export default function ManageProducts() {
                   Lihat Toko
                 </Link>
               )}
-            </div>
+            </nav>
 
             {/* ===== PRODUK SAYA ===== */}
             {activeSection === "list" && (
               <>
                 {shopInfo && bankIncomplete && (
-                  <div className="bg-amber-50 border border-amber-200 px-3.5 md:px-4 py-3 rounded-[3px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-[13px] text-amber-800">
-                      <strong>Info rekening toko:</strong> kamu belum mengatur
-                      rekening bank / E-Wallet untuk pencairan hasil penjualan
-                      dari Admin KebunKita.
+                  <div className="bg-[#fffbeb] border border-[#fde68a] px-3.5 md:px-4 py-3 rounded-[4px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2 text-[13px] text-[#92400e]">
+                      <AlertTriangle className="w-4 h-4 text-[#b45309] shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Info rekening toko:</strong> kamu belum mengatur
+                        rekening bank / E-Wallet untuk pencairan hasil penjualan
+                        dari Admin KebunKita.
+                      </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveSection("bank")}
-                      className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-[13px] rounded-[3px] shrink-0"
+                      className="px-3.5 h-9 bg-[#b45309] hover:bg-[#92400e] text-white text-[12.5px] font-medium rounded-[4px] shrink-0 transition-colors"
                     >
                       Atur Rekening Toko
                     </button>
@@ -893,10 +1026,12 @@ export default function ManageProducts() {
                 )}
 
                 <div className={`${card} overflow-hidden`}>
-                  <div className="hidden md:flex px-5 py-4 border-b border-[#efefef] flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="hidden md:flex px-5 py-4 border-b border-[#efefef] items-center justify-between gap-3">
                     <div>
-                      <h1 className="text-[18px] font-semibold">Produk Saya</h1>
-                      <p className="text-[12px] text-[#777] mt-0.5">
+                      <h1 className="text-[17px] font-semibold text-[#1f1f1f]">
+                        Produk Saya
+                      </h1>
+                      <p className="text-[12.5px] text-[#757575] mt-0.5">
                         Kelola bunga, tanaman hias, dan bibit buah yang tampil
                         di etalase tokomu di KebunKita
                       </p>
@@ -907,7 +1042,8 @@ export default function ManageProducts() {
                       onClick={() => setActiveSection("add")}
                       className={btnPrimary}
                     >
-                      + Tambah Produk Baru
+                      <Plus className="w-4 h-4" />
+                      <span>Tambah Produk Baru</span>
                     </button>
                   </div>
 
@@ -915,7 +1051,7 @@ export default function ManageProducts() {
                     <button
                       type="button"
                       onClick={() => setFilterCategory("all")}
-                      className={`px-3 md:px-5 py-3 text-[13px] whitespace-nowrap border-b-2 transition-colors ${
+                      className={`px-3 md:px-4 py-3 text-[13px] whitespace-nowrap border-b-2 transition-colors tabular-nums ${
                         filterCategory === "all"
                           ? "border-[#2e7d4f] text-[#2e7d4f] font-semibold"
                           : "border-transparent text-[#555] hover:text-[#2e7d4f]"
@@ -932,7 +1068,7 @@ export default function ManageProducts() {
                           key={cat.id}
                           type="button"
                           onClick={() => setFilterCategory(String(cat.id))}
-                          className={`px-3 md:px-5 py-3 text-[13px] whitespace-nowrap border-b-2 transition-colors ${
+                          className={`px-3 md:px-4 py-3 text-[13px] whitespace-nowrap border-b-2 transition-colors tabular-nums ${
                             String(filterCategory) === String(cat.id)
                               ? "border-[#2e7d4f] text-[#2e7d4f] font-semibold"
                               : "border-transparent text-[#555] hover:text-[#2e7d4f]"
@@ -944,31 +1080,29 @@ export default function ManageProducts() {
                     })}
                   </div>
 
-                  <div className="p-3 md:p-4 bg-[#fafafa] flex flex-col sm:flex-row sm:items-center justify-between gap-2 md:gap-3">
+                  <div className="p-3 md:p-4 bg-[#f8f8f8] flex flex-col sm:flex-row sm:items-center justify-between gap-2 md:gap-3">
                     <div className="relative w-full sm:w-80">
+                      <Search className="w-4 h-4 text-[#999] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         placeholder="Cari nama bunga, tanaman, atau bibit buah..."
                         value={searchProduct}
                         onChange={(e) => setSearchProduct(e.target.value)}
-                        className="w-full bg-white border border-[#d9d9d9] focus:border-[#2e7d4f] rounded-[3px] pl-9 pr-3 py-2 text-[13px] focus:outline-none"
+                        className="w-full bg-white border border-[#d4d4d4] focus:border-[#2e7d4f] rounded-[4px] pl-9 pr-8 py-2 text-[13px] focus:outline-none"
                       />
-                      <svg
-                        className="w-4 h-4 text-[#aaa] absolute left-3 top-2.5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                        />
-                      </svg>
+                      {searchProduct && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchProduct("")}
+                          aria-label="Hapus pencarian"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#999] hover:text-[#333]"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
 
-                    <span className="text-[12px] text-[#777] text-right sm:text-left">
+                    <span className="text-[12px] text-[#757575] text-right sm:text-left tabular-nums">
                       Menampilkan {filteredProducts.length} produk
                     </span>
                   </div>
@@ -980,22 +1114,28 @@ export default function ManageProducts() {
                     <div className="p-5 md:p-6 space-y-4 animate-pulse">
                       {[1, 2, 3].map((n) => (
                         <div key={n} className="flex gap-4 items-center">
-                          <div className="w-16 h-16 bg-[#e9e9e9] rounded-[3px]"></div>
+                          <div className="w-16 h-16 bg-[#eaeaea] rounded-[4px] shrink-0" />
                           <div className="flex-1 space-y-2">
-                            <div className="h-4 bg-[#e9e9e9] rounded w-1/3"></div>
-                            <div className="h-3 bg-[#e9e9e9] rounded w-1/2"></div>
+                            <div className="h-4 bg-[#eaeaea] rounded w-1/3" />
+                            <div className="h-3 bg-[#eaeaea] rounded w-1/2" />
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : filteredProducts.length === 0 ? (
                     <div className="py-14 md:py-16 px-4 text-center">
-                      <h3 className="font-semibold text-[15px] mb-1">
+                      <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-[#f5f5f5] border border-[#e8e8e8] flex items-center justify-center">
+                        <Package
+                          className="w-6 h-6 text-[#999]"
+                          strokeWidth={1.6}
+                        />
+                      </div>
+                      <h3 className="font-semibold text-[15px] text-[#222] mb-1">
                         {products.length === 0
                           ? "Etalasemu masih kosong"
                           : "Produk tidak ditemukan"}
                       </h3>
-                      <p className="text-[13px] text-[#777] mb-5">
+                      <p className="text-[13px] text-[#757575] mb-5 max-w-sm mx-auto">
                         {products.length === 0
                           ? "Mulai unggah bunga, tanaman hias, atau bibit buahmu agar bisa dibeli pelanggan."
                           : "Coba ubah kata kunci pencarian atau filter kategori."}
@@ -1006,13 +1146,14 @@ export default function ManageProducts() {
                           onClick={() => setActiveSection("add")}
                           className={btnPrimary}
                         >
-                          + Unggah Produk Pertama
+                          <Plus className="w-4 h-4" />
+                          <span>Unggah Produk Pertama</span>
                         </button>
                       )}
                     </div>
                   ) : (
                     <>
-                      <div className="hidden md:grid grid-cols-12 bg-[#fafafa] px-5 py-3 border-b border-[#efefef] text-[12px] text-[#777]">
+                      <div className="hidden md:grid grid-cols-12 bg-[#f8f8f8] px-5 py-3 border-b border-[#efefef] text-[12px] font-medium text-[#757575]">
                         <div className="col-span-5">Produk</div>
                         <div className="col-span-2 text-center">Kategori</div>
                         <div className="col-span-1 text-center">Stok</div>
@@ -1029,21 +1170,21 @@ export default function ManageProducts() {
                             className="p-3.5 md:px-5 md:py-4 grid grid-cols-1 md:grid-cols-12 items-center gap-3 md:gap-4 hover:bg-[#fafafa] transition-colors"
                           >
                             <div className="md:col-span-5 flex items-start gap-3 md:gap-3.5 min-w-0">
-                              <div className="relative w-16 h-16 rounded-[3px] bg-[#f0f0ee] border border-[#ececec] overflow-hidden shrink-0">
+                              <div className="relative w-16 h-16 rounded-[4px] bg-[#f2f2f2] border border-[#e8e8e8] overflow-hidden shrink-0">
                                 {product.image ? (
                                   <img
-                                    src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${product.image}`}
+                                    src={resolvePublicUrl(product.image)}
                                     alt={product.name}
                                     className="w-full h-full object-cover"
                                   />
                                 ) : (
-                                  <div className="w-full h-full flex items-center justify-center text-[#aaa] text-[10px]">
+                                  <div className="w-full h-full flex items-center justify-center text-[#999] text-[10.5px]">
                                     No foto
                                   </div>
                                 )}
                                 {Array.isArray(product.images) &&
                                   product.images.length > 1 && (
-                                    <span className="absolute bottom-0.5 right-0.5 bg-black/65 text-white text-[10px] px-1.5 rounded-[2px]">
+                                    <span className="absolute bottom-0.5 right-0.5 bg-black/65 text-white text-[10px] px-1.5 rounded-[2px] tabular-nums">
                                       {product.images.length} foto
                                     </span>
                                   )}
@@ -1051,11 +1192,11 @@ export default function ManageProducts() {
                               <div className="min-w-0">
                                 <Link
                                   to={`/product/${product.id}`}
-                                  className="text-[14px] text-[#222] hover:text-[#2e7d4f] line-clamp-1"
+                                  className="text-[13.5px] font-medium text-[#222] hover:text-[#2e7d4f] line-clamp-1 transition-colors"
                                 >
                                   {product.name}
                                 </Link>
-                                <p className="text-[12px] text-[#888] line-clamp-2 mt-1 leading-relaxed">
+                                <p className="text-[12px] text-[#757575] line-clamp-2 mt-1 leading-relaxed">
                                   {product.description ||
                                     "Tidak ada deskripsi singkat."}
                                 </p>
@@ -1064,16 +1205,9 @@ export default function ManageProducts() {
 
                             <div className="md:col-span-2 flex md:justify-center">
                               <span
-                                className={`px-2.5 leading-6 rounded-[2px] text-[12px] border ${
-                                  String(product.category_id) === "4" ||
-                                  getCategoryName(product)
-                                    .toLowerCase()
-                                    .includes("buah")
-                                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                                    : String(product.category_id) === "1"
-                                    ? "bg-[#e6f2ea] text-[#2e7d4f] border-[#cde5d6]"
-                                    : "bg-[#fdeaf2] text-[#c2336f] border-[#f5c2d8]"
-                                }`}
+                                className={`px-2 py-0.5 rounded-[3px] text-[11.5px] font-medium border ${getCategoryBadgeClass(
+                                  product
+                                )}`}
                               >
                                 {getCategoryName(product)}
                               </span>
@@ -1081,46 +1215,48 @@ export default function ManageProducts() {
 
                             <div className="md:col-span-1 flex md:justify-center">
                               <span
-                                className={`text-[13px] font-medium ${
+                                className={`text-[13px] font-semibold tabular-nums ${
                                   Number(product.stock ?? 0) === 0
                                     ? "text-red-600"
                                     : Number(product.stock ?? 0) <= 3
-                                    ? "text-amber-600"
-                                    : "text-[#333]"
+                                    ? "text-[#b45309]"
+                                    : "text-[#222]"
                                 }`}
                               >
-                                <span className="md:hidden text-[#888] font-normal">
+                                <span className="md:hidden text-[#757575] font-normal">
                                   Stok:{" "}
                                 </span>
                                 {product.stock ?? 0}
                               </span>
                             </div>
 
-                            <div className="md:col-span-2 md:text-right">
-                              <span className="font-semibold text-[14px] text-[#c2336f]">
-                                Rp{" "}
+                            <div className="md:col-span-2 md:text-right tabular-nums">
+                              <span className="font-bold text-[14px] text-[#1f1f1f]">
+                                Rp
                                 {Number(product.price).toLocaleString("id-ID")}
                               </span>
-                              <span className="text-[12px] text-[#999] ml-1">
+                              <span className="text-[12px] text-[#757575] ml-1">
                                 / {product.unit || "pot"}
                               </span>
                             </div>
 
-                            <div className="md:col-span-2 grid grid-cols-2 md:flex md:justify-center items-center gap-2 pt-3 md:pt-0 border-t md:border-t-0 border-[#efefef]">
+                            <div className="md:col-span-2 grid grid-cols-2 md:flex md:justify-center items-center gap-2 pt-3 md:pt-0 border-t md:border-t-0 border-[#f0f0f0]">
                               <Link
                                 to={`/edit-product/${product.id}`}
-                                className="px-3 py-1.5 border border-[#d0d0d0] hover:border-[#2e7d4f] text-[#444] hover:text-[#2e7d4f] rounded-[3px] text-[13px] text-center transition-colors"
+                                className="px-3 h-8 border border-[#d4d4d4] hover:border-[#2e7d4f] text-[#444] hover:text-[#2e7d4f] rounded-[4px] text-[12.5px] font-medium inline-flex items-center justify-center gap-1 transition-colors"
                               >
-                                Ubah
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Ubah</span>
                               </Link>
                               <button
                                 type="button"
                                 onClick={() =>
                                   handleDelete(product.id, product.name)
                                 }
-                                className="px-3 py-1.5 border border-[#e5b4b4] hover:bg-red-50 text-red-600 rounded-[3px] text-[13px] transition-colors"
+                                className="px-3 h-8 border border-[#f0c7c7] hover:bg-red-50 text-red-600 rounded-[4px] text-[12.5px] font-medium inline-flex items-center justify-center gap-1 transition-colors"
                               >
-                                Hapus
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Hapus</span>
                               </button>
                             </div>
                           </div>
@@ -1136,13 +1272,13 @@ export default function ManageProducts() {
             {activeSection === "add" && (
               <form onSubmit={handleSubmit} className="space-y-3">
                 <div
-                  className={`hidden md:flex ${card} px-5 py-4 items-center justify-between`}
+                  className={`hidden md:flex ${card} px-5 py-4 items-center justify-between gap-3`}
                 >
                   <div>
-                    <h1 className="text-[18px] font-semibold">
+                    <h1 className="text-[17px] font-semibold text-[#1f1f1f]">
                       Tambah Produk Baru
                     </h1>
-                    <p className="text-[12px] text-[#777] mt-0.5">
+                    <p className="text-[12.5px] text-[#757575] mt-0.5">
                       Lengkapi informasi bunga, tanaman hias, atau bibit buah
                       agar mudah ditemukan pembeli
                     </p>
@@ -1150,9 +1286,10 @@ export default function ManageProducts() {
                   <button
                     type="button"
                     onClick={() => setActiveSection("list")}
-                    className="text-[13px] text-[#777] hover:text-[#2e7d4f]"
+                    className="inline-flex items-center gap-1.5 text-[13px] text-[#666] hover:text-[#2e7d4f] shrink-0 transition-colors"
                   >
-                    ← Kembali ke Daftar
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Kembali ke Daftar</span>
                   </button>
                 </div>
 
@@ -1166,10 +1303,10 @@ export default function ManageProducts() {
                         {imagePreviews.map((previewUrl, index) => (
                           <div
                             key={index}
-                            className={`relative w-24 h-24 rounded-[3px] overflow-hidden border ${
+                            className={`relative w-24 h-24 rounded-[4px] overflow-hidden border ${
                               index === 0
                                 ? "border-[#2e7d4f]"
-                                : "border-[#d0d0d0]"
+                                : "border-[#d4d4d4]"
                             }`}
                           >
                             <img
@@ -1178,17 +1315,18 @@ export default function ManageProducts() {
                               className="w-full h-full object-cover"
                             />
                             {index === 0 && (
-                              <span className="absolute bottom-0 inset-x-0 bg-[#2e7d4f]/90 text-white text-[10px] text-center py-0.5">
+                              <span className="absolute bottom-0 inset-x-0 bg-[#2e7d4f]/90 text-white text-[10px] font-medium text-center py-0.5">
                                 Foto Utama
                               </span>
                             )}
                             <button
                               type="button"
                               onClick={() => handleRemoveImage(index)}
-                              className="absolute top-1 right-1 bg-black/60 hover:bg-black/80 text-white w-5 h-5 rounded-full text-[10px] flex items-center justify-center"
+                              className="absolute top-1 right-1 bg-black/60 hover:bg-black/80 text-white w-5 h-5 rounded-full flex items-center justify-center transition-colors"
                               title="Hapus foto"
+                              aria-label="Hapus foto"
                             >
-                              ✕
+                              <X className="w-3 h-3" />
                             </button>
                           </div>
                         ))}
@@ -1196,19 +1334,20 @@ export default function ManageProducts() {
                         {images.length < 4 && (
                           <label
                             htmlFor="imageInput"
-                            className={`${dropZone} w-24 h-24 text-[#999] hover:text-[#2e7d4f]`}
+                            className="w-24 h-24 border border-dashed border-[#c8c8c8] hover:border-[#2e7d4f] bg-[#fafafa] hover:bg-[#f4faf6] rounded-[4px] flex flex-col items-center justify-center gap-1 cursor-pointer text-[#757575] hover:text-[#2e7d4f] transition-colors"
                           >
-                            <span className="text-[20px] leading-none">+</span>
-                            <span className="text-[12px] mt-1">
+                            <ImagePlus className="w-5 h-5" strokeWidth={1.7} />
+                            <span className="text-[11px] font-medium">
                               Tambah foto
                             </span>
-                            <span className="text-[10px] text-[#aaa]">
+                            <span className="text-[10px] text-[#999] tabular-nums">
                               ({images.length}/4)
                             </span>
                           </label>
                         )}
 
                         <input
+                          ref={fileInputRef}
                           id="imageInput"
                           type="file"
                           accept="image/jpeg,image/png,image/jpg,image/webp"
@@ -1218,7 +1357,7 @@ export default function ManageProducts() {
                         />
                       </div>
 
-                      <div className="text-[12px] text-[#888]">
+                      <div className="text-[12px] text-[#757575]">
                         Unggah hingga 4 foto (JPG, PNG, atau WEBP, maks. 2MB per
                         foto). Opsional, boleh 1–4 foto.
                       </div>
@@ -1252,7 +1391,7 @@ export default function ManageProducts() {
                         className={`${inputBase} bg-white`}
                       >
                         {categories.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
+                          <option key={cat.id} value={String(cat.id)}>
                             {cat.name}
                           </option>
                         ))}
@@ -1271,7 +1410,7 @@ export default function ManageProducts() {
                         placeholder="Jelaskan jenis, ukuran, tinggi bibit, asal perbanyakan (okulasi/cangkok/biji), atau cara perawatannya..."
                         rows="4"
                         className={inputBase}
-                      ></textarea>
+                      />
                     </div>
                   </div>
                 </div>
@@ -1284,16 +1423,17 @@ export default function ManageProducts() {
                       <span className="text-red-500 mr-1">*</span>Harga & Satuan
                     </label>
                     <div className="md:col-span-9 flex flex-col sm:flex-row gap-3">
-                      <div className="flex items-center border border-[#d0d0d0] focus-within:border-[#2e7d4f] rounded-[3px] overflow-hidden flex-1">
-                        <span className="bg-[#fafafa] px-3 py-2.5 text-[13px] text-[#777] border-r border-[#d0d0d0]">
+                      <div className="flex items-center border border-[#d4d4d4] focus-within:border-[#2e7d4f] rounded-[4px] overflow-hidden flex-1">
+                        <span className="bg-[#f8f8f8] px-3 py-2.5 text-[13px] font-medium text-[#666] border-r border-[#d4d4d4]">
                           Rp
                         </span>
                         <input
                           type="number"
+                          min="0"
                           value={price}
                           onChange={(e) => setPrice(e.target.value)}
                           placeholder="Contoh: 25000"
-                          className="w-full px-3 py-2.5 text-[13px] md:text-[14px] focus:outline-none"
+                          className="w-full px-3 py-2.5 text-[13px] md:text-[13.5px] tabular-nums focus:outline-none"
                           required
                         />
                       </div>
@@ -1301,7 +1441,7 @@ export default function ManageProducts() {
                       <select
                         value={unit}
                         onChange={(e) => setUnit(e.target.value)}
-                        className="sm:w-52 shrink-0 px-3.5 py-2.5 border border-[#d0d0d0] focus:border-[#2e7d4f] rounded-[3px] text-[13px] md:text-[14px] bg-white text-[#444] focus:outline-none"
+                        className="sm:w-52 shrink-0 px-3.5 py-2.5 border border-[#d4d4d4] focus:border-[#2e7d4f] rounded-[4px] text-[13px] md:text-[13.5px] bg-white text-[#444] focus:outline-none"
                       >
                         <option value="pot">Per pot (/ pot)</option>
                         <option value="polybag">Per polybag (/ polybag)</option>
@@ -1326,9 +1466,10 @@ export default function ManageProducts() {
                               String(Math.max(0, Number(prev || 0) - 1))
                             )
                           }
-                          className="w-10 h-10 border border-[#d0d0d0] hover:border-[#2e7d4f] rounded-[3px] text-[16px] font-semibold text-[#555] hover:text-[#2e7d4f] shrink-0"
+                          aria-label="Kurangi stok"
+                          className="w-10 h-10 border border-[#d4d4d4] hover:border-[#2e7d4f] rounded-[4px] flex items-center justify-center text-[#555] hover:text-[#2e7d4f] shrink-0 transition-colors"
                         >
-                          −
+                          <Minus className="w-4 h-4" />
                         </button>
                         <input
                           type="number"
@@ -1336,7 +1477,7 @@ export default function ManageProducts() {
                           value={stock}
                           onChange={(e) => setStock(e.target.value)}
                           placeholder="0"
-                          className={`${inputBase} text-center font-semibold`}
+                          className={`${inputBase} text-center font-semibold tabular-nums`}
                           required
                         />
                         <button
@@ -1344,15 +1485,16 @@ export default function ManageProducts() {
                           onClick={() =>
                             setStock((prev) => String(Number(prev || 0) + 1))
                           }
-                          className="w-10 h-10 border border-[#d0d0d0] hover:border-[#2e7d4f] rounded-[3px] text-[16px] font-semibold text-[#555] hover:text-[#2e7d4f] shrink-0"
+                          aria-label="Tambah stok"
+                          className="w-10 h-10 border border-[#d4d4d4] hover:border-[#2e7d4f] rounded-[4px] flex items-center justify-center text-[#555] hover:text-[#2e7d4f] shrink-0 transition-colors"
                         >
-                          +
+                          <Plus className="w-4 h-4" />
                         </button>
-                        <span className="text-[13px] text-[#777] shrink-0">
+                        <span className="text-[13px] text-[#757575] shrink-0">
                           {unit}
                         </span>
                       </div>
-                      <p className="text-[12px] text-[#888]">
+                      <p className="text-[12px] text-[#757575]">
                         Atur jumlah stok tanaman/bibit yang tersedia di kebunmu.
                         Stok berkurang otomatis saat ada pesanan masuk.
                       </p>
@@ -1361,7 +1503,7 @@ export default function ManageProducts() {
                 </div>
 
                 <div
-                  className={`${card} px-4 md:px-5 py-3.5 md:py-4 flex items-center justify-end gap-3`}
+                  className={`${card} px-4 md:px-5 py-3.5 md:py-4 flex items-center justify-end gap-2.5`}
                 >
                   <button
                     type="button"
@@ -1378,7 +1520,14 @@ export default function ManageProducts() {
                     disabled={isSubmitting}
                     className={`${btnPrimary} flex-1 sm:flex-none`}
                   >
-                    {isSubmitting ? "Menyimpan..." : "Simpan & Tampilkan"}
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Menyimpan...</span>
+                      </>
+                    ) : (
+                      "Simpan & Tampilkan"
+                    )}
                   </button>
                 </div>
               </form>
@@ -1397,10 +1546,10 @@ export default function ManageProducts() {
                       className={`hidden md:flex ${card} px-5 py-4 items-center justify-between gap-4`}
                     >
                       <div>
-                        <h1 className="text-[18px] font-semibold">
+                        <h1 className="text-[17px] font-semibold text-[#1f1f1f]">
                           Rekening Pencairan Toko
                         </h1>
-                        <p className="text-[12px] text-[#777] mt-0.5">
+                        <p className="text-[12.5px] text-[#757575] mt-0.5">
                           Pilih bank atau E-Wallet milikmu untuk menerima
                           transfer pencairan saldo penjualan dari Admin
                           KebunKita
@@ -1409,30 +1558,34 @@ export default function ManageProducts() {
                       <button
                         type="button"
                         onClick={() => setActiveSection("list")}
-                        className="text-[13px] text-[#777] hover:text-[#2e7d4f] shrink-0"
+                        className="inline-flex items-center gap-1.5 text-[13px] text-[#666] hover:text-[#2e7d4f] shrink-0 transition-colors"
                       >
-                        ← Kembali
+                        <ArrowLeft className="w-4 h-4" />
+                        <span>Kembali</span>
                       </button>
                     </div>
 
-                    <div className="bg-[#f1f8f3] border border-[#cde5d6] p-4 rounded-[3px] text-[13px] text-[#1f5c39] space-y-1">
-                      <div className="font-semibold">
-                        Alur Pembayaran & Pencairan KebunKita
+                    <div className="bg-[#f4faf6] border border-[#cde3d5] p-4 rounded-[4px] flex items-start gap-2.5 text-[13px] text-[#1f5c39]">
+                      <Info className="w-4 h-4 text-[#2e7d4f] shrink-0 mt-0.5" />
+                      <div className="space-y-1">
+                        <div className="font-semibold">
+                          Alur Pembayaran & Pencairan KebunKita
+                        </div>
+                        <p className="text-[12.5px] leading-relaxed text-[#2d6a47]">
+                          Seluruh pembayaran dari pembeli masuk terlebih dahulu
+                          ke rekening resmi platform <strong>KebunKita</strong>.
+                          Setelah pesanan berstatus <strong>Selesai</strong>,
+                          pendapatan bersih tokomu dapat ditarik ke rekening
+                          yang terdaftar di bawah ini melalui menu{" "}
+                          <Link
+                            to="/analytics"
+                            className="underline font-semibold hover:text-[#1f5c39]"
+                          >
+                            Statistik & Saldo Toko
+                          </Link>
+                          .
+                        </p>
                       </div>
-                      <p className="text-[12.5px] leading-relaxed text-[#2d6a47]">
-                        Seluruh pembayaran dari pembeli masuk terlebih dahulu ke
-                        rekening resmi platform <strong>KebunKita</strong>.
-                        Setelah pesanan berstatus <strong>Selesai</strong>,
-                        pendapatan bersih tokomu dapat ditarik ke rekening yang
-                        terdaftar di bawah ini melalui menu{" "}
-                        <Link
-                          to="/analytics"
-                          className="underline font-semibold hover:text-[#1f5c39]"
-                        >
-                          Statistik & Saldo Toko
-                        </Link>
-                        .
-                      </p>
                     </div>
 
                     <div className={`${card} p-4 md:p-6 space-y-5`}>
@@ -1447,9 +1600,8 @@ export default function ManageProducts() {
                           E-Wallet
                         </label>
                         <div className="md:col-span-9 space-y-4">
-                          {/* Grup Transfer Bank */}
                           <div>
-                            <div className="text-[11.5px] font-medium text-[#777] mb-2">
+                            <div className="text-[12px] font-medium text-[#757575] mb-2">
                               Transfer Bank
                             </div>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -1463,19 +1615,19 @@ export default function ManageProducts() {
                                     type="button"
                                     onClick={() => setBankName(method.id)}
                                     title={method.label}
-                                    className={`relative p-2.5 rounded-[3px] border flex items-center justify-center transition-all ${
+                                    className={`relative h-14 px-3 rounded-[4px] border flex items-center justify-center transition-colors ${
                                       isSelected
-                                        ? "border-[#2e7d4f] bg-[#f3f9f5] ring-1 ring-[#2e7d4f]"
-                                        : "border-[#dcdcdc] bg-white hover:border-[#2e7d4f]/60"
+                                        ? "border-[#2e7d4f] bg-[#f4faf6]"
+                                        : "border-[#e2e2e2] bg-white hover:border-[#2e7d4f]/60"
                                     }`}
                                   >
-                                    <PaymentLogo
-                                      code={method.id}
-                                      className="h-8 w-20"
-                                    />
+                                    <PaymentLogo code={method.id} />
                                     {isSelected && (
-                                      <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#2e7d4f] text-white text-[10px] flex items-center justify-center">
-                                        ✓
+                                      <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#2e7d4f] text-white flex items-center justify-center">
+                                        <Check
+                                          className="w-2.5 h-2.5"
+                                          strokeWidth={3}
+                                        />
                                       </span>
                                     )}
                                   </button>
@@ -1484,9 +1636,8 @@ export default function ManageProducts() {
                             </div>
                           </div>
 
-                          {/* Grup Dompet Digital (E-Wallet) */}
                           <div>
-                            <div className="text-[11.5px] font-medium text-[#777] mb-2">
+                            <div className="text-[12px] font-medium text-[#757575] mb-2">
                               Dompet Digital (E-Wallet)
                             </div>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -1500,19 +1651,19 @@ export default function ManageProducts() {
                                     type="button"
                                     onClick={() => setBankName(method.id)}
                                     title={method.label}
-                                    className={`relative p-2.5 rounded-[3px] border flex items-center justify-center transition-all ${
+                                    className={`relative h-14 px-3 rounded-[4px] border flex items-center justify-center transition-colors ${
                                       isSelected
-                                        ? "border-[#2e7d4f] bg-[#f3f9f5] ring-1 ring-[#2e7d4f]"
-                                        : "border-[#dcdcdc] bg-white hover:border-[#2e7d4f]/60"
+                                        ? "border-[#2e7d4f] bg-[#f4faf6]"
+                                        : "border-[#e2e2e2] bg-white hover:border-[#2e7d4f]/60"
                                     }`}
                                   >
-                                    <PaymentLogo
-                                      code={method.id}
-                                      className="h-8 w-20"
-                                    />
+                                    <PaymentLogo code={method.id} />
                                     {isSelected && (
-                                      <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#2e7d4f] text-white text-[10px] flex items-center justify-center">
-                                        ✓
+                                      <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#2e7d4f] text-white flex items-center justify-center">
+                                        <Check
+                                          className="w-2.5 h-2.5"
+                                          strokeWidth={3}
+                                        />
                                       </span>
                                     )}
                                   </button>
@@ -1537,7 +1688,7 @@ export default function ManageProducts() {
                             onChange={(e) => setAccountNumber(e.target.value)}
                             placeholder={selectedMethod.placeholder}
                             required
-                            className={`${inputBase} font-mono`}
+                            className={`${inputBase} font-mono tabular-nums`}
                           />
                         </div>
                       </div>
@@ -1560,21 +1711,20 @@ export default function ManageProducts() {
                       </div>
 
                       {accountNumber && accountHolder && (
-                        <div className="bg-[#fafafa] border border-[#e5e5e5] p-3.5 md:p-4 rounded-[3px]">
-                          <div className="text-[12px] text-[#666] mb-1.5">
+                        <div className="bg-[#f8f8f8] border border-[#e5e5e5] p-3.5 md:p-4 rounded-[4px]">
+                          <div className="text-[12px] text-[#666] mb-2">
                             Rekening tujuan pencairan dana Admin ke tokomu:
                           </div>
-                          <div className="bg-white border border-[#cde5d6] p-3.5 rounded-[3px] flex flex-wrap items-center justify-between gap-3">
+                          <div className="bg-white border border-[#cde3d5] p-3.5 rounded-[4px] flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-3.5 min-w-0">
-                              <PaymentLogo
-                                code={bankName}
-                                className="h-9 w-22 shrink-0"
-                              />
+                              <div className="px-2.5 py-2 rounded-[4px] border border-[#e8e8e8] bg-[#fafafa] shrink-0 flex items-center justify-center">
+                                <PaymentLogo code={bankName} size="lg" />
+                              </div>
                               <div className="min-w-0">
-                                <div className="font-mono font-semibold text-[15px] text-[#222] break-all">
+                                <div className="font-mono font-semibold text-[15px] text-[#1f1f1f] tabular-nums break-all">
                                   {accountNumber}
                                 </div>
-                                <div className="text-[13px] text-[#666]">
+                                <div className="text-[12.5px] text-[#666]">
                                   a.n.{" "}
                                   <span className="text-[#222] font-medium">
                                     {accountHolder}
@@ -1584,9 +1734,10 @@ export default function ManageProducts() {
                             </div>
                             <Link
                               to="/analytics"
-                              className="px-3.5 py-2 bg-[#e6f2ea] hover:bg-[#d8ecdf] text-[#2e7d4f] text-[12.5px] font-medium rounded-[3px] transition-colors"
+                              className="px-3.5 h-9 bg-[#eef6f1] hover:bg-[#e1efe6] border border-[#cde3d5] text-[#2e7d4f] text-[12.5px] font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors"
                             >
-                              Buka Saldo & Tarik Dana →
+                              <span>Buka Saldo & Tarik Dana</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
                             </Link>
                           </div>
                         </div>
@@ -1601,7 +1752,14 @@ export default function ManageProducts() {
                         disabled={savingBank}
                         className={`${btnPrimary} w-full sm:w-auto`}
                       >
-                        {savingBank ? "Menyimpan..." : "Simpan Rekening Toko"}
+                        {savingBank ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Menyimpan...</span>
+                          </>
+                        ) : (
+                          "Simpan Rekening Toko"
+                        )}
                       </button>
                     </div>
                   </form>
@@ -1612,7 +1770,7 @@ export default function ManageProducts() {
       </main>
 
       {/* FOOTER */}
-      <footer className="bg-white border-t border-[#ececec] mt-6 py-4 px-4 text-center text-[12px] text-[#999]">
+      <footer className="bg-white border-t border-[#e5e5e5] mt-8 py-4 px-4 text-center text-[12px] text-[#888]">
         © {new Date().getFullYear()} KebunKita. Bunga, tanaman hias, dan bibit
         buah langsung dari kebun penjualnya.
       </footer>

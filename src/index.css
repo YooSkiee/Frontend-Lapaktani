@@ -1,13 +1,30 @@
-html {
-  font-size: 14px; /* Defaultnya 16px. Angka 14px akan membuat semua mengecil elegan */
-}
-
-/* Jika mau lebih kecil lagi di HP, gunakan ini: */
-@media (max-width: 768px) {
-  html {
-    font-size: 13px;
-  }
-}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html {
+    font-size: 14px;
+    scroll-behavior: smooth;
+  }
+
+  @media (max-width: 768px) {
+    html {
+      font-size: 13px;
+    }
+  }
+
+  body {
+    @apply bg-[#f6f7f4] text-[#1f2933] antialiased;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
