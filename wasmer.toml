@@ -1,6 +1,6 @@
 [package]
 name = "yooskiee/lapaktani-frontend"
-version = "0.1.2"
+version = "0.1.51"
 description = "Frontend Web KebunKita / LapakTani"
 
 [dependencies]

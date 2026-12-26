@@ -151,10 +151,40 @@ export default function Login() {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.data));
 
-        setIsSuccess(true);
-        showToast("Berhasil masuk! Mengalihkan...", "success");
+        let targetPath = "/";
+        if (data.data?.role === "admin") {
+          targetPath = "/admin";
+        } else if (data.data?.role === "petani") {
+          // Cek apakah seller sudah mengajukan toko dan sudah disetujui Admin
+          try {
+            const shopRes = await fetch(
+              "https://lapaktani-backend.wasmer.app/api/my-shop",
+              {
+                headers: {
+                  Authorization: `Bearer ${data.token}`,
+                  Accept: "application/json",
+                },
+              }
+            );
+            const shopData = await shopRes.json();
+            if (shopData.success && shopData.data?.status === "approved") {
+              targetPath = "/manage-products";
+            } else {
+              targetPath = "/open-shop";
+            }
+          } catch {
+            targetPath = "/open-shop";
+          }
+        }
 
-        const targetPath = data.data?.role === "admin" ? "/admin" : "/";
+        setIsSuccess(true);
+        showToast(
+          targetPath === "/open-shop"
+            ? "Berhasil masuk! Lengkapi & tunggu verifikasi profil tokomu..."
+            : "Berhasil masuk! Mengalihkan...",
+          "success"
+        );
+
         setTimeout(() => navigate(targetPath), 1200);
       } else {
         setLoading(false);

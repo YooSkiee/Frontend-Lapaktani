@@ -10,7 +10,15 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
 
   const navigate = useNavigate();
-  const user = JSON.parse(localStorage.getItem("user"));
+  const token = localStorage.getItem("token");
+  const user = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
+  })();
+  const isLoggedIn = Boolean(token && user);
 
   useEffect(() => {
     fetch("https://lapaktani-backend.wasmer.app/api/products")
@@ -36,7 +44,6 @@ export default function Home() {
     e.stopPropagation();
     if (!window.confirm("Yakin ingin menghapus produk ini?")) return;
     try {
-      const token = localStorage.getItem("token");
       const response = await fetch(
         `https://lapaktani-backend.wasmer.app/api/products/${id}`,
         {
@@ -54,6 +61,11 @@ export default function Home() {
     } catch (err) {
       alert("Terjadi kesalahan pada server saat menghapus.");
     }
+  };
+
+  const handleSelectCategoryFromFooter = (categoryName) => {
+    setActiveCategory(categoryName);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const dynamicCategories = [
@@ -90,6 +102,8 @@ export default function Home() {
   });
 
   const topLink = "hover:opacity-75 transition-opacity";
+  const footerLink =
+    "text-[12.5px] text-[#666] hover:text-[#2e7d4f] transition-colors block";
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f5f5f5] text-[#222]">
@@ -122,7 +136,10 @@ export default function Home() {
                 </>
               ) : (
                 <>
-                  <Link to="/open-shop" className={topLink}>
+                  <Link
+                    to={isLoggedIn ? "/open-shop" : "/register"}
+                    className={topLink}
+                  >
                     Mulai Jual / Buka Toko
                   </Link>
                   <span className="text-white/50">
@@ -133,31 +150,43 @@ export default function Home() {
               )}
             </div>
 
-            <div className="flex items-center gap-5">
-              <Link to="/my-orders" className={topLink}>
-                Pesanan Saya
-              </Link>
-              <NotificationBell />
-              <Link to="/chat" className={topLink}>
-                Chat
-              </Link>
-              <Link
-                to="/profile"
-                className={`${topLink} flex items-center gap-1.5`}
-              >
-                <span className="w-5 h-5 rounded-full bg-white text-[#2e7d4f] text-[11px] font-semibold flex items-center justify-center">
-                  {user?.name ? user.name.charAt(0).toUpperCase() : "U"}
-                </span>
-                {user?.name || "Akun"}
-              </Link>
-              <button onClick={handleLogout} className={topLink}>
-                Keluar
-              </button>
-            </div>
+            {isLoggedIn ? (
+              <div className="flex items-center gap-5">
+                <Link to="/my-orders" className={topLink}>
+                  Pesanan Saya
+                </Link>
+                <NotificationBell />
+                <Link to="/chat" className={topLink}>
+                  Chat
+                </Link>
+                <Link
+                  to="/profile"
+                  className={`${topLink} flex items-center gap-1.5`}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white text-[#2e7d4f] text-[11px] font-semibold flex items-center justify-center">
+                    {user?.name ? user.name.charAt(0).toUpperCase() : "U"}
+                  </span>
+                  {user?.name || "Akun"}
+                </Link>
+                <button onClick={handleLogout} className={topLink}>
+                  Keluar
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 font-medium">
+                <Link to="/register" className={topLink}>
+                  Daftar
+                </Link>
+                <span className="text-white/40">|</span>
+                <Link to="/login" className={topLink}>
+                  Masuk
+                </Link>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Logo + pencarian + keranjang */}
+        {/* Logo + pencarian + keranjang / login */}
         <div className="max-w-[1200px] mx-auto px-3 md:px-4 py-2 md:py-3.5 flex items-center gap-3 md:gap-10">
           <Link
             to="/"
@@ -205,7 +234,11 @@ export default function Home() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Link to="/cart" className="p-1.5" title="Keranjang Belanja">
+            <Link
+              to={isLoggedIn ? "/cart" : "/login"}
+              className="p-1.5"
+              title="Keranjang Belanja"
+            >
               <svg
                 className="w-7 h-7"
                 fill="none"
@@ -220,9 +253,19 @@ export default function Home() {
                 ></path>
               </svg>
             </Link>
-            <div className="md:hidden">
-              <NotificationBell />
-            </div>
+
+            {isLoggedIn ? (
+              <div className="md:hidden">
+                <NotificationBell />
+              </div>
+            ) : (
+              <Link
+                to="/login"
+                className="md:hidden px-3 py-1.5 bg-white text-[#2e7d4f] text-[12px] font-semibold rounded-[3px]"
+              >
+                Masuk
+              </Link>
+            )}
           </div>
         </div>
       </header>
@@ -318,7 +361,7 @@ export default function Home() {
                   <div className="relative w-full aspect-square bg-[#f0f0ee] overflow-hidden">
                     {product.image ? (
                       <img
-                        src={`https://lapaktani-backend.wasmer.app/storage/${product.image}`}
+                        src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${product.image}`}
                         alt={product.name}
                         loading="lazy"
                         className="w-full h-full object-cover"
@@ -333,7 +376,7 @@ export default function Home() {
                       {product.category?.name || "Bunga"}
                     </span>
 
-                    {user?.id == product.farmer_id && (
+                    {isLoggedIn && user?.id == product.farmer_id && (
                       <div className="absolute top-2 right-2 flex gap-1 z-10">
                         <Link
                           to={`/edit-product/${product.id}`}
@@ -449,10 +492,176 @@ export default function Home() {
         </div>
       </main>
 
-      {/* FOOTER */}
-      <footer className="bg-white border-t border-[#ececec] mt-6 py-4 pb-20 md:pb-4 px-4 text-center text-[12px] text-[#999]">
-        © {new Date().getFullYear()} KebunKita. Bunga, tanaman hias, dan bibit
-        buah langsung dari kebun penjualnya.
+      {/* FOOTER LENGKAP BERGAYA MARKETPLACE */}
+      <footer className="bg-[#fbfbfb] border-t-4 border-[#2e7d4f] mt-10 pb-20 md:pb-0 text-[#555]">
+        <div className="max-w-[1200px] mx-auto px-4 pt-10 pb-8">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8">
+            {/* Kolom 1: Layanan Pembeli */}
+            <div>
+              <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#222] mb-3.5">
+                Layanan Pembeli
+              </h4>
+              <ul className="space-y-2.5">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCategoryFromFooter("Semua")}
+                    className={`${footerLink} text-left`}
+                  >
+                    Katalog Produk Kebun
+                  </button>
+                </li>
+                <li>
+                  <Link
+                    to={isLoggedIn ? "/cart" : "/login"}
+                    className={footerLink}
+                  >
+                    Keranjang Belanja
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to={isLoggedIn ? "/my-orders" : "/login"}
+                    className={footerLink}
+                  >
+                    Lacak Pesanan Saya
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to={isLoggedIn ? "/chat" : "/login"}
+                    className={footerLink}
+                  >
+                    Chat Langsung Penjual
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to={isLoggedIn ? "/my-orders" : "/login"}
+                    className={footerLink}
+                  >
+                    Pengajuan Komplain & Refund
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Kolom 2: Jelajahi KebunKita */}
+            <div>
+              <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#222] mb-3.5">
+                Jelajahi KebunKita
+              </h4>
+              <ul className="space-y-2.5">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCategoryFromFooter("Bunga")}
+                    className={`${footerLink} text-left`}
+                  >
+                    Koleksi Bunga
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSelectCategoryFromFooter("Tanaman Hias")
+                    }
+                    className={`${footerLink} text-left`}
+                  >
+                    Tanaman Hias
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCategoryFromFooter("Bibit Buah")}
+                    className={`${footerLink} text-left`}
+                  >
+                    Bibit Buah Unggul
+                  </button>
+                </li>
+                <li>
+                  <Link
+                    to={isLoggedIn ? "/open-shop" : "/register"}
+                    className={footerLink}
+                  >
+                    Buka Toko / Mitra Nursery
+                  </Link>
+                </li>
+                {user?.role === "petani" && (
+                  <li>
+                    <Link to="/manage-products" className={footerLink}>
+                      Seller Centre
+                    </Link>
+                  </li>
+                )}
+              </ul>
+            </div>
+
+            {/* Kolom 3: Metode Pembayaran */}
+            <div>
+              <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#222] mb-3.5">
+                Metode Pembayaran
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  "Transfer Bank",
+                  "QRIS",
+                  "E-Wallet",
+                  "COD (Bayar di Tempat)",
+                ].map((method) => (
+                  <span
+                    key={method}
+                    className="px-2.5 py-1.5 bg-white border border-[#e5e5e5] rounded-[3px] shadow-[0_1px_1px_rgba(0,0,0,0.04)] text-[11.5px] font-medium text-[#333]"
+                  >
+                    {method}
+                  </span>
+                ))}
+              </div>
+
+              <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#222] mt-5 mb-2.5">
+                Pengiriman
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                <span className="px-2.5 py-1.5 bg-white border border-[#e5e5e5] rounded-[3px] shadow-[0_1px_1px_rgba(0,0,0,0.04)] text-[11.5px] font-medium text-[#333]">
+                  Langsung dari Kebun Penjual
+                </span>
+              </div>
+            </div>
+
+            {/* Kolom 4: Tentang KebunKita & Jaminan */}
+            <div>
+              <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#222] mb-3.5">
+                KebunKita Marketplace
+              </h4>
+              <p className="text-[12.5px] text-[#666] leading-relaxed mb-3.5">
+                Platform jual beli bunga, tanaman hias, dan bibit buah segar
+                langsung dari kebun & nursery terverifikasi.
+              </p>
+              <div className="bg-white border border-[#dcebe2] rounded-[4px] p-3 text-[12px] space-y-1">
+                <div className="font-semibold text-[#2e7d4f]">
+                  Transaksi Terlindungi
+                </div>
+                <p className="text-[#666] text-[11.5px] leading-snug">
+                  Pembayaran diteruskan ke penjual setelah pesanan diterima
+                  dengan baik oleh pembeli.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Garis Pemisah & Copyright Bawah */}
+          <div className="mt-8 pt-5 border-t border-[#e8e8e8] flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px] text-[#888]">
+            <span>
+              © {new Date().getFullYear()} KebunKita. Hak Cipta Dilindungi.
+            </span>
+            <span>
+              Bunga, tanaman hias, dan bibit buah langsung dari kebun
+              penjualnya.
+            </span>
+          </div>
+        </div>
       </footer>
 
       <MobileBottomNav />

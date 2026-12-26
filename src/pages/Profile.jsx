@@ -3,6 +3,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import NotificationBell from "../components/NotificationBell";
 import MobileBottomNav from "../components/MobileBottomNav";
 
+const STORAGE_BASE_URL =
+  "https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani";
+
 export default function Profile() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -46,18 +49,16 @@ export default function Profile() {
 
   const [avatar, setAvatar] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState(
-    savedUser?.avatar
-      ? `https://lapaktani-backend.wasmer.app/storage/${savedUser.avatar}`
-      : null
+    savedUser?.avatar ? `${STORAGE_BASE_URL}/${savedUser.avatar}` : null
   );
 
-  // State Khusus Penjual (Deskripsi Toko & Maksimal 4 Foto Kebun)
+  // State Khusus Penjual (Deskripsi Toko & 1 Foto Latar Belakang Kebun)
   const [shopData, setShopData] = useState(null);
   const [shopStatus, setShopStatus] = useState(null);
   const [shopDescription, setShopDescription] = useState("");
-  const [existingFarmImages, setExistingFarmImages] = useState([]); // path relatif di storage
-  const [newFarmFiles, setNewFarmFiles] = useState([]); // File objects baru
-  const [newFarmPreviews, setNewFarmPreviews] = useState([]); // blob URLs
+  const [existingFarmImage, setExistingFarmImage] = useState(""); // path relatif di storage
+  const [newFarmFile, setNewFarmFile] = useState(null); // File object baru
+  const [newFarmPreview, setNewFarmPreview] = useState(""); // blob URL
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -227,7 +228,8 @@ export default function Profile() {
   };
 
   const hydrateDropdownFromSavedAddress = async (savedAddr, provList) => {
-    if (!savedAddr || hasHydratedInitialAddress.current) return;
+    if (!savedAddr || savedAddr === "-" || hasHydratedInitialAddress.current)
+      return;
     hasHydratedInitialAddress.current = true;
 
     const parts = savedAddr
@@ -277,29 +279,31 @@ export default function Profile() {
       .then((data) => {
         if (Array.isArray(data)) {
           setProvinces(data);
-          if (savedUser?.address) {
-            hydrateDropdownFromSavedAddress(savedUser.address, data);
+          const candidateAddr =
+            (address && address !== "-" ? address : "") ||
+            (savedUser?.address && savedUser.address !== "-"
+              ? savedUser.address
+              : "");
+          if (candidateAddr) {
+            hydrateDropdownFromSavedAddress(candidateAddr, data);
           }
         }
       })
       .catch((err) => console.error("Gagal memuat daftar provinsi:", err));
   }, []);
 
-  const parseShopFarmImages = (shop) => {
-    if (!shop) return [];
+  const extractSingleFarmImage = (shop) => {
+    if (!shop) return "";
     if (Array.isArray(shop.farm_images) && shop.farm_images.length > 0) {
-      return shop.farm_images;
+      return shop.farm_images[0];
     }
     if (typeof shop.farm_images === "string" && shop.farm_images.trim()) {
       try {
         const parsed = JSON.parse(shop.farm_images);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed[0];
       } catch (_) {}
     }
-    if (shop.farm_image) {
-      return [shop.farm_image];
-    }
-    return [];
+    return shop.farm_image || "";
   };
 
   useEffect(() => {
@@ -325,23 +329,34 @@ export default function Profile() {
           }).catch(() => null),
         ]);
 
+        let fetchedUser = null;
         if (userRes.ok) {
           const userData = await userRes.json();
-          const u = userData.data || userData;
-          setName(u.name || "");
-          setEmail(u.email || "");
-          setPhone(u.phone || "");
-          setAddress(u.address || "");
-          setRole(u.role || "pembeli");
-          if (u.avatar) {
-            setAvatarPreview(
-              `https://lapaktani-backend.wasmer.app/storage/${u.avatar}`
-            );
+          fetchedUser = userData.data || userData;
+          setName(fetchedUser.name || "");
+          setEmail(fetchedUser.email || "");
+          setPhone(
+            fetchedUser.phone && fetchedUser.phone !== "-"
+              ? fetchedUser.phone
+              : ""
+          );
+          setAddress(
+            fetchedUser.address && fetchedUser.address !== "-"
+              ? fetchedUser.address
+              : ""
+          );
+          setRole(fetchedUser.role || "pembeli");
+          if (fetchedUser.avatar) {
+            setAvatarPreview(`${STORAGE_BASE_URL}/${fetchedUser.avatar}`);
           }
-          localStorage.setItem("user", JSON.stringify(u));
+          localStorage.setItem("user", JSON.stringify(fetchedUser));
 
-          if (u.address && provinces.length > 0) {
-            hydrateDropdownFromSavedAddress(u.address, provinces);
+          if (
+            fetchedUser.address &&
+            fetchedUser.address !== "-" &&
+            provinces.length > 0
+          ) {
+            hydrateDropdownFromSavedAddress(fetchedUser.address, provinces);
           }
         }
 
@@ -352,7 +367,32 @@ export default function Profile() {
             setShopData(s);
             setShopStatus(s.status);
             setShopDescription(s.description || "");
-            setExistingFarmImages(parseShopFarmImages(s));
+            setExistingFarmImage(extractSingleFarmImage(s));
+
+            // Sinkronkan data dari form Tahap 1 (/open-shop) ke form Profil
+            if (s.shop_name) {
+              setName(s.shop_name);
+            }
+            if (
+              (!fetchedUser?.phone || fetchedUser.phone === "-") &&
+              s.phone &&
+              s.phone !== "-"
+            ) {
+              setPhone(s.phone);
+            }
+            if (
+              (!fetchedUser?.address || fetchedUser.address === "-") &&
+              s.address &&
+              s.address !== "-"
+            ) {
+              setAddress(s.address);
+              if (provinces.length > 0) {
+                hydrateDropdownFromSavedAddress(s.address, provinces);
+              }
+            }
+            if (s.logo && !fetchedUser?.avatar) {
+              setAvatarPreview(`${STORAGE_BASE_URL}/${s.logo}`);
+            }
           }
         }
       } catch (err) {
@@ -622,54 +662,42 @@ export default function Profile() {
     setAvatarPreview(URL.createObjectURL(file));
   };
 
-  const totalFarmPhotoCount = existingFarmImages.length + newFarmFiles.length;
-
-  const handleAddFarmImages = (e) => {
-    const selectedFiles = Array.from(e.target.files || []);
+  const handleFarmImageChange = (e) => {
+    const file = e.target.files?.[0];
     e.target.value = "";
-    if (selectedFiles.length === 0) return;
+    if (!file) return;
 
-    const remainingSlots = 4 - totalFarmPhotoCount;
-    if (remainingSlots <= 0) {
-      showToast("Maksimal hanya dapat mengunggah 4 foto kebun!", "error");
+    if (file.size > 2 * 1024 * 1024) {
+      showToast(`File "${file.name}" melebihi ukuran maksimal 2MB!`, "error");
       return;
     }
 
-    const validFiles = [];
-    for (const file of selectedFiles.slice(0, remainingSlots)) {
-      if (file.size > 2 * 1024 * 1024) {
-        showToast(`File "${file.name}" melebihi ukuran maksimal 2MB!`, "error");
-        continue;
-      }
-      validFiles.push(file);
+    if (newFarmPreview) {
+      URL.revokeObjectURL(newFarmPreview);
     }
 
-    if (selectedFiles.length > remainingSlots) {
-      showToast(
-        `Maksimal 4 foto kebun. Hanya ${remainingSlots} foto tambahan yang dipilih.`,
-        "error"
-      );
+    setNewFarmFile(file);
+    setNewFarmPreview(URL.createObjectURL(file));
+    setExistingFarmImage("");
+  };
+
+  const handleRemoveFarmImage = () => {
+    if (newFarmPreview) {
+      URL.revokeObjectURL(newFarmPreview);
     }
-
-    if (validFiles.length > 0) {
-      setNewFarmFiles((prev) => [...prev, ...validFiles]);
-      setNewFarmPreviews((prev) => [
-        ...prev,
-        ...validFiles.map((f) => URL.createObjectURL(f)),
-      ]);
-    }
+    setNewFarmFile(null);
+    setNewFarmPreview("");
+    setExistingFarmImage("");
   };
 
-  const handleRemoveExistingFarmImage = (index) => {
-    setExistingFarmImages((prev) => prev.filter((_, idx) => idx !== index));
-  };
+  const activeFarmPreviewUrl = newFarmPreview
+    ? newFarmPreview
+    : existingFarmImage
+    ? `${STORAGE_BASE_URL}/${existingFarmImage}`
+    : "";
 
-  const handleRemoveNewFarmImage = (index) => {
-    setNewFarmFiles((prev) => prev.filter((_, idx) => idx !== index));
-    setNewFarmPreviews((prev) => prev.filter((_, idx) => idx !== index));
-  };
-
-  const isSellerAccount = role === "petani" || Boolean(shopData);
+  // Toko aktif hanya jika sudah diverifikasi / disetujui Admin
+  const isApprovedSeller = shopStatus === "approved";
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -708,19 +736,22 @@ export default function Profile() {
         }),
       ];
 
-      if (isSellerAccount) {
+      if (isApprovedSeller) {
         const shopFormData = new FormData();
-        shopFormData.append("shop_name", shopData?.shop_name || name.trim());
+        shopFormData.append("shop_name", name.trim());
         shopFormData.append("phone", phone.trim());
         shopFormData.append("address", address.trim());
         shopFormData.append("description", shopDescription.trim());
         shopFormData.append(
           "retained_farm_images",
-          JSON.stringify(existingFarmImages)
+          JSON.stringify(existingFarmImage ? [existingFarmImage] : [])
         );
-        newFarmFiles.forEach((file) => {
-          shopFormData.append("farm_images[]", file);
-        });
+        if (avatar) {
+          shopFormData.append("logo", avatar);
+        }
+        if (newFarmFile) {
+          shopFormData.append("farm_images[]", newFarmFile);
+        }
 
         requests.push(
           fetch("https://lapaktani-backend.wasmer.app/api/my-shop", {
@@ -754,9 +785,10 @@ export default function Profile() {
 
         if (shopResult?.data) {
           setShopData(shopResult.data);
-          setExistingFarmImages(parseShopFarmImages(shopResult.data));
-          setNewFarmFiles([]);
-          setNewFarmPreviews([]);
+          setExistingFarmImage(extractSingleFarmImage(shopResult.data));
+          if (newFarmPreview) URL.revokeObjectURL(newFarmPreview);
+          setNewFarmFile(null);
+          setNewFarmPreview("");
         }
 
         if (redirectAfterSave) {
@@ -768,8 +800,8 @@ export default function Profile() {
           setTimeout(() => navigate(redirectAfterSave), 900);
         } else {
           showToast(
-            isSellerAccount
-              ? "Profil akun, deskripsi toko, dan foto kebun berhasil diperbarui!"
+            isApprovedSeller
+              ? "Profil akun, deskripsi toko, dan foto latar kebun berhasil diperbarui!"
               : "Profil dan alamat pengiriman berhasil diperbarui!",
             "success"
           );
@@ -833,7 +865,7 @@ export default function Profile() {
                   Admin Centre
                 </Link>
               )}
-              {(role === "petani" || shopStatus === "approved") && (
+              {isApprovedSeller ? (
                 <>
                   <Link to="/manage-products" className={topLink}>
                     Seller Centre
@@ -842,6 +874,14 @@ export default function Profile() {
                     Pesanan Masuk
                   </Link>
                 </>
+              ) : (
+                role !== "admin" && (
+                  <Link to="/open-shop" className={topLink}>
+                    {shopStatus === "pending"
+                      ? "Status Verifikasi Toko"
+                      : "Buka Toko / Nursery"}
+                  </Link>
+                )
               )}
             </div>
 
@@ -951,7 +991,7 @@ export default function Profile() {
                 </Link>
               )}
 
-              {role === "petani" || shopStatus === "approved" ? (
+              {isApprovedSeller ? (
                 <Link
                   to="/manage-products"
                   className="block px-3 py-2 rounded-[3px] bg-[#e6f2ea] text-[#2e7d4f] font-medium transition-colors"
@@ -959,14 +999,22 @@ export default function Profile() {
                   Masuk ke Seller Centre
                 </Link>
               ) : (
-                <Link
-                  to="/open-shop"
-                  className="block px-3 py-2 rounded-[3px] text-[#2e7d4f] hover:bg-[#e6f2ea] font-medium transition-colors"
-                >
-                  {shopStatus === "pending"
-                    ? "Status Pengajuan Toko"
-                    : "Buka Toko / Nursery"}
-                </Link>
+                role !== "admin" && (
+                  <Link
+                    to="/open-shop"
+                    className={`block px-3 py-2 rounded-[3px] font-medium transition-colors ${
+                      shopStatus === "pending"
+                        ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                        : "text-[#2e7d4f] hover:bg-[#e6f2ea]"
+                    }`}
+                  >
+                    {shopStatus === "pending"
+                      ? "Status Pengajuan Toko (Menunggu Admin)"
+                      : role === "petani"
+                      ? "Lengkapi & Ajukan Profil Toko"
+                      : "Buka Toko / Nursery"}
+                  </Link>
+                )
               )}
             </div>
 
@@ -1068,7 +1116,7 @@ export default function Profile() {
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-3 items-center">
                       <label className={rowLabel}>
                         <span className="text-red-500 mr-1">*</span>
-                        {isSellerAccount
+                        {isApprovedSeller
                           ? "Nama Toko / Lengkap"
                           : "Nama Lengkap"}
                       </label>
@@ -1227,7 +1275,7 @@ export default function Profile() {
                       </div>
                     </div>
 
-                    {/* Detail Jalan / Nomor Rumah */}
+                    {/* Detail Jalan / Nomor Rumah (tidak mereset pin GPS) */}
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-3 items-center">
                       <label className={rowLabel}>Detail Jalan / Patokan</label>
                       <div className="md:col-span-9">
@@ -1235,7 +1283,6 @@ export default function Profile() {
                           type="text"
                           value={streetDetail}
                           onChange={(e) => {
-                            setGpsCoords(null);
                             setStreetDetail(e.target.value);
                           }}
                           placeholder="Contoh: Jl. Jamin Ginting No. 45, Depan Masjid Al-Ikhlas"
@@ -1283,26 +1330,37 @@ export default function Profile() {
                           ></iframe>
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#777]">
-                          <span className="truncate max-w-full sm:max-w-[75%]">
+                          <span className="truncate max-w-full sm:max-w-[65%]">
                             Lokasi peta:{" "}
                             <strong className="font-medium text-[#333]">
                               {mapConfig.queryLabel}
                             </strong>
                           </span>
-                          <a
-                            href={mapConfig.externalUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[#2e7d4f] hover:underline font-medium shrink-0"
-                          >
-                            Buka di Google Maps ↗
-                          </a>
+                          <div className="flex items-center gap-3 shrink-0">
+                            {gpsCoords && (
+                              <button
+                                type="button"
+                                onClick={() => setGpsCoords(null)}
+                                className="text-[#777] hover:text-red-600 underline"
+                              >
+                                Reset Pin GPS
+                              </button>
+                            )}
+                            <a
+                              href={mapConfig.externalUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[#2e7d4f] hover:underline font-medium"
+                            >
+                              Buka di Google Maps ↗
+                            </a>
+                          </div>
                         </div>
                       </div>
                     </div>
 
-                    {/* KHUSUS PENJUAL: DESKRIPSI TOKO & UPLOAD MAKSIMAL 4 FOTO KEBUN */}
-                    {isSellerAccount && (
+                    {/* KHUSUS PENJUAL TERVERIFIKASI: DESKRIPSI TOKO & 1 FOTO LATAR BELAKANG KEBUN */}
+                    {isApprovedSeller && (
                       <>
                         <div className="border-t border-[#efefef] pt-4 grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-3 items-start">
                           <label className={`${rowLabel} md:pt-2`}>
@@ -1327,87 +1385,62 @@ export default function Profile() {
 
                         <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-start">
                           <label className={`${rowLabel} md:pt-2`}>
-                            Foto Kebun / Nursery
+                            Foto Latar Kebun
                           </label>
-                          <div className="md:col-span-9 space-y-2.5">
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                              {/* Foto kebun yang sudah tersimpan */}
-                              {existingFarmImages.map((imgPath, idx) => (
-                                <div
-                                  key={`existing-${idx}`}
-                                  className="relative aspect-square rounded-[3px] overflow-hidden border border-[#d0d0d0] bg-[#fafafa] group"
+                          <div className="md:col-span-9 flex flex-col sm:flex-row sm:items-center gap-3.5">
+                            {activeFarmPreviewUrl ? (
+                              <div className="relative w-full sm:w-52 h-28 rounded-[3px] overflow-hidden border border-[#d0d0d0] bg-[#fafafa] shrink-0 group">
+                                <img
+                                  src={activeFarmPreviewUrl}
+                                  alt="Foto Latar Kebun"
+                                  className="w-full h-full object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={handleRemoveFarmImage}
+                                  title="Hapus foto latar kebun"
+                                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/65 hover:bg-red-600 text-white text-[12px] flex items-center justify-center transition-colors"
                                 >
-                                  <img
-                                    src={`https://lapaktani-backend.wasmer.app/storage/${imgPath}`}
-                                    alt={`Foto Kebun ${idx + 1}`}
-                                    className="w-full h-full object-cover"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleRemoveExistingFarmImage(idx)
-                                    }
-                                    title="Hapus foto ini"
-                                    className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/65 hover:bg-red-600 text-white text-[12px] flex items-center justify-center transition-colors"
-                                  >
-                                    ✕
-                                  </button>
-                                </div>
-                              ))}
-
-                              {/* Preview foto kebun baru yang dipilih */}
-                              {newFarmPreviews.map((previewUrl, idx) => (
-                                <div
-                                  key={`new-${idx}`}
-                                  className="relative aspect-square rounded-[3px] overflow-hidden border border-[#2e7d4f] bg-[#fafafa]"
-                                >
-                                  <img
-                                    src={previewUrl}
-                                    alt={`Foto Kebun Baru ${idx + 1}`}
-                                    className="w-full h-full object-cover"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleRemoveNewFarmImage(idx)
-                                    }
-                                    title="Batalkan foto ini"
-                                    className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/65 hover:bg-red-600 text-white text-[12px] flex items-center justify-center transition-colors"
-                                  >
-                                    ✕
-                                  </button>
-                                </div>
-                              ))}
-
-                              {/* Slot Tambah Foto jika < 4 */}
-                              {totalFarmPhotoCount < 4 && (
-                                <label
-                                  htmlFor="farmImagesInput"
-                                  className="aspect-square rounded-[3px] border border-dashed border-[#c7c7c7] hover:border-[#2e7d4f] bg-[#fafafa] hover:bg-[#f3f9f5] flex flex-col items-center justify-center gap-1 cursor-pointer text-[#666] hover:text-[#2e7d4f] transition-colors p-2 text-center"
-                                >
-                                  <span className="text-[22px] leading-none">
-                                    +
-                                  </span>
-                                  <span className="text-[11px] font-medium">
-                                    Tambah Foto ({totalFarmPhotoCount}/4)
-                                  </span>
-                                </label>
-                              )}
-                            </div>
+                                  ✕
+                                </button>
+                              </div>
+                            ) : (
+                              <label
+                                htmlFor="farmImageInput"
+                                className="w-full sm:w-52 h-28 rounded-[3px] border border-dashed border-[#c7c7c7] hover:border-[#2e7d4f] bg-[#fafafa] hover:bg-[#f3f9f5] flex flex-col items-center justify-center gap-1 cursor-pointer text-[#666] hover:text-[#2e7d4f] transition-colors p-2 text-center shrink-0"
+                              >
+                                <span className="text-[20px] leading-none">
+                                  +
+                                </span>
+                                <span className="text-[12px] font-medium">
+                                  Pilih Foto Kebun
+                                </span>
+                              </label>
+                            )}
 
                             <input
-                              id="farmImagesInput"
+                              id="farmImageInput"
                               type="file"
-                              multiple
                               accept="image/jpeg,image/png,image/jpg,image/webp"
-                              onChange={handleAddFarmImages}
+                              onChange={handleFarmImageChange}
                               className="hidden"
                             />
 
-                            <p className="text-[11px] text-[#888]">
-                              Unggah maksimal 4 foto area kebun atau nursery
-                              (format JPG, PNG, atau WEBP, maks. 2MB per foto).
-                            </p>
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="farmImageInput"
+                                className="inline-block px-3.5 py-1.5 bg-white border border-[#d0d0d0] hover:border-[#2e7d4f] text-[12.5px] text-[#444] hover:text-[#2e7d4f] rounded-[3px] cursor-pointer transition-colors"
+                              >
+                                {activeFarmPreviewUrl
+                                  ? "Ganti Foto Kebun"
+                                  : "Unggah Foto Kebun"}
+                              </label>
+                              <p className="text-[11px] text-[#888] leading-relaxed">
+                                Cukup 1 foto yang akan tampil sebagai latar
+                                belakang halaman toko (JPG, PNG, atau WEBP,
+                                maks. 2MB).
+                              </p>
+                            </div>
                           </div>
                         </div>
                       </>

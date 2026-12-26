@@ -393,7 +393,7 @@ export default function Chat() {
                     >
                       {contact.avatar ? (
                         <img
-                          src={`https://lapaktani-backend.wasmer.app/storage/${contact.avatar}`}
+                          src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${contact.avatar}`}
                           alt={contact.name}
                           className="w-11 h-11 rounded-full object-cover border border-[#ececec] shrink-0"
                         />
@@ -462,7 +462,7 @@ export default function Chat() {
                     </Link>
                     {activePartner?.avatar ? (
                       <img
-                        src={`https://lapaktani-backend.wasmer.app/storage/${activePartner.avatar}`}
+                        src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${activePartner.avatar}`}
                         alt={activePartner.name}
                         className="w-9 h-9 rounded-full object-cover border border-white/40 md:border-[#ececec] shrink-0"
                       />

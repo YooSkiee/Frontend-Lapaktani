@@ -132,7 +132,7 @@ export default function Orders() {
                           <div className="w-12 h-12 bg-[#f0f0ee] border border-[#ececec] rounded-[3px] overflow-hidden shrink-0">
                             {item.product?.image ? (
                               <img
-                                src={`https://lapaktani-backend.wasmer.app/storage/${item.product.image}`}
+                                src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${item.product.image}`}
                                 alt={item.product.name}
                                 className="w-full h-full object-cover"
                               />

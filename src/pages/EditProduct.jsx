@@ -128,7 +128,7 @@ export default function EditProduct() {
               existingPaths.map((path) => ({
                 type: "existing",
                 path,
-                url: `https://lapaktani-backend.wasmer.app/storage/${path}`,
+                url: `https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${path}`,
               }))
             );
           } else {
@@ -264,7 +264,7 @@ export default function EditProduct() {
 
   const avatarPath = currentUser?.avatar || shopInfo?.user?.avatar;
   const avatarUrl = avatarPath
-    ? `https://lapaktani-backend.wasmer.app/storage/${avatarPath}`
+    ? `https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${avatarPath}`
     : null;
   const displayShopName =
     shopInfo?.shop_name || currentUser?.name || "Toko KebunKita";

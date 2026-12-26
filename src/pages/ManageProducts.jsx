@@ -3,6 +3,175 @@ import { Link, useNavigate } from "react-router-dom";
 import NotificationBell from "../components/NotificationBell";
 import MobileBottomNav from "../components/MobileBottomNav";
 
+const PAYMENT_METHODS = [
+  { id: "BRI", label: "Bank BRI", group: "bank", placeholder: "Contoh: 123401005678532" },
+  { id: "BCA", label: "Bank BCA", group: "bank", placeholder: "Contoh: 5420123456" },
+  { id: "Mandiri", label: "Bank Mandiri", group: "bank", placeholder: "Contoh: 1050012345678" },
+  { id: "BSI", label: "Bank BSI", group: "bank", placeholder: "Contoh: 7123456789" },
+  { id: "DANA", label: "DANA", group: "ewallet", placeholder: "Contoh: 081234567890" },
+  { id: "GoPay", label: "GoPay", group: "ewallet", placeholder: "Contoh: 081234567890" },
+  { id: "OVO", label: "OVO", group: "ewallet", placeholder: "Contoh: 081234567890" },
+  { id: "ShopeePay", label: "ShopeePay", group: "ewallet", placeholder: "Contoh: 081234567890" },
+];
+
+function PaymentLogo({ code, className = "h-7 w-16" }) {
+  switch (code) {
+    case "BRI":
+      return (
+        <svg viewBox="0 0 96 36" className={className} aria-label="Bank BRI">
+          <rect width="96" height="36" rx="4" fill="#00529C" />
+          <text
+            x="48"
+            y="24"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Arial, sans-serif"
+            fontWeight="800"
+            fontSize="18"
+            letterSpacing="1"
+          >
+            BRI
+          </text>
+        </svg>
+      );
+    case "BCA":
+      return (
+        <svg viewBox="0 0 96 36" className={className} aria-label="Bank BCA">
+          <rect width="96" height="36" rx="4" fill="#0060AF" />
+          <text
+            x="48"
+            y="24"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Arial, sans-serif"
+            fontWeight="800"
+            fontSize="18"
+            letterSpacing="1"
+          >
+            BCA
+          </text>
+        </svg>
+      );
+    case "Mandiri":
+      return (
+        <svg viewBox="0 0 96 36" className={className} aria-label="Bank Mandiri">
+          <rect width="96" height="36" rx="4" fill="#003D79" />
+          <path d="M12 10 Q48 4 84 10 L80 13 Q48 8 16 13 Z" fill="#FFB81C" />
+          <text
+            x="48"
+            y="26"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Arial, sans-serif"
+            fontWeight="700"
+            fontSize="14"
+          >
+            mandiri
+          </text>
+        </svg>
+      );
+    case "BSI":
+      return (
+        <svg viewBox="0 0 96 36" className={className} aria-label="Bank BSI">
+          <rect width="96" height="36" rx="4" fill="#00A39D" />
+          <circle cx="72" cy="11" r="3" fill="#F59E0B" />
+          <text
+            x="44"
+            y="24"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Arial, sans-serif"
+            fontWeight="800"
+            fontSize="17"
+            letterSpacing="0.5"
+          >
+            BSI
+          </text>
+        </svg>
+      );
+    case "DANA":
+      return (
+        <svg viewBox="0 0 96 36" className={className} aria-label="DANA">
+          <rect width="96" height="36" rx="4" fill="#118EEA" />
+          <circle cx="20" cy="18" r="6" fill="#FFFFFF" />
+          <circle cx="20" cy="18" r="2.8" fill="#118EEA" />
+          <text
+            x="56"
+            y="23"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Arial, sans-serif"
+            fontWeight="800"
+            fontSize="14"
+            letterSpacing="0.5"
+          >
+            DANA
+          </text>
+        </svg>
+      );
+    case "GoPay":
+      return (
+        <svg viewBox="0 0 96 36" className={className} aria-label="GoPay">
+          <rect width="96" height="36" rx="4" fill="#00AED6" />
+          <circle cx="20" cy="18" r="6" fill="#FFFFFF" />
+          <circle cx="20" cy="18" r="2.5" fill="#00AED6" />
+          <text
+            x="57"
+            y="23"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Arial, sans-serif"
+            fontWeight="800"
+            fontSize="14"
+          >
+            gopay
+          </text>
+        </svg>
+      );
+    case "OVO":
+      return (
+        <svg viewBox="0 0 96 36" className={className} aria-label="OVO">
+          <rect width="96" height="36" rx="4" fill="#4C3494" />
+          <text
+            x="48"
+            y="24"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Arial, sans-serif"
+            fontWeight="800"
+            fontSize="17"
+            letterSpacing="1.5"
+          >
+            OVO
+          </text>
+        </svg>
+      );
+    case "ShopeePay":
+      return (
+        <svg viewBox="0 0 96 36" className={className} aria-label="ShopeePay">
+          <rect width="96" height="36" rx="4" fill="#EE4D2D" />
+          <text
+            x="48"
+            y="22"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Arial, sans-serif"
+            fontWeight="700"
+            fontSize="12.5"
+          >
+            ShopeePay
+          </text>
+        </svg>
+      );
+    default:
+      return (
+        <span className="inline-block px-2.5 py-1 bg-[#2e7d4f] text-white text-[12px] font-semibold rounded-[3px]">
+          {code}
+        </span>
+      );
+  }
+}
+
 export default function ManageProducts() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([
@@ -44,16 +213,7 @@ export default function ManageProducts() {
     JSON.parse(localStorage.getItem("user"))
   );
 
-  const allowedBanks = [
-    "BRI",
-    "BCA",
-    "Mandiri",
-    "BSI",
-    "DANA",
-    "GoPay",
-    "OVO",
-    "ShopeePay",
-  ];
+  const allowedBanks = PAYMENT_METHODS.map((m) => m.id);
 
   const showToast = (message, type = "success") => {
     setToast({ show: true, message, type });
@@ -125,17 +285,23 @@ export default function ManageProducts() {
         }
       );
       const result = await res.json();
-      if (result.success && result.data) {
-        const shop = result.data;
-        setShopInfo(shop);
-        setBankName(
-          allowedBanks.includes(shop.bank_name) ? shop.bank_name : "BRI"
-        );
-        setAccountNumber(shop.account_number || "");
-        setAccountHolder(shop.account_holder || "");
+      const shop = result.success ? result.data : null;
+
+      // Wajib isi profil toko dan disetujui Admin sebelum bisa akses Seller Centre
+      if (!shop || shop.status !== "approved") {
+        navigate("/open-shop", { replace: true });
+        return;
       }
+
+      setShopInfo(shop);
+      setBankName(
+        allowedBanks.includes(shop.bank_name) ? shop.bank_name : "BRI"
+      );
+      setAccountNumber(shop.account_number || "");
+      setAccountHolder(shop.account_holder || "");
     } catch (err) {
       console.error("Gagal memuat pengaturan rekening toko:", err);
+      navigate("/open-shop", { replace: true });
     }
   };
 
@@ -161,6 +327,10 @@ export default function ManageProducts() {
   };
 
   useEffect(() => {
+    if (!token) {
+      navigate("/login");
+      return;
+    }
     fetchCurrentUser();
     fetchCategories();
     fetchProducts();
@@ -402,9 +572,9 @@ export default function ManageProducts() {
   };
 
   const bankIncomplete = !accountNumber || !accountHolder;
-  const avatarPath = user?.avatar || shopInfo?.user?.avatar;
+  const avatarPath = shopInfo?.logo || user?.avatar || shopInfo?.user?.avatar;
   const avatarUrl = avatarPath
-    ? `https://lapaktani-backend.wasmer.app/storage/${avatarPath}`
+    ? `https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${avatarPath}`
     : null;
   const displayShopName = shopInfo?.shop_name || user?.name || "Toko Penjual";
 
@@ -532,12 +702,20 @@ export default function ManageProducts() {
             <span className="text-[18px] text-white/90">Seller Centre</span>
           </div>
 
-          <Link
-            to="/"
-            className="text-[13px] border border-white/50 hover:bg-white/10 px-4 py-1.5 rounded-[3px] transition-colors"
-          >
-            Lihat Toko
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/profile"
+              className="text-[13px] border border-white/50 hover:bg-white/10 px-4 py-1.5 rounded-[3px] transition-colors"
+            >
+              Profil & Foto Kebun
+            </Link>
+            <Link
+              to={user?.id ? `/shop/${user.id}` : "/"}
+              className="text-[13px] bg-white/15 hover:bg-white/25 px-4 py-1.5 rounded-[3px] transition-colors"
+            >
+              Lihat Etalase Toko
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -623,6 +801,20 @@ export default function ManageProducts() {
                 )}
               </button>
             </div>
+
+            <div className="pt-3 border-t border-[#efefef]">
+              <div className={sideGroup}>Toko & Profil</div>
+              <div className="space-y-0.5">
+                <Link to="/profile" className={sideLink}>
+                  Edit Profil & Foto Kebun
+                </Link>
+                {user?.id && (
+                  <Link to={`/shop/${user.id}`} className={sideLink}>
+                    Lihat Etalase Publik
+                  </Link>
+                )}
+              </div>
+            </div>
           </aside>
 
           {/* KONTEN UTAMA */}
@@ -664,6 +856,20 @@ export default function ManageProducts() {
               >
                 Statistik & Saldo
               </Link>
+              <Link
+                to="/profile"
+                className="px-3 md:px-4 py-3 text-[13px] whitespace-nowrap border-b-2 border-transparent text-[#555] hover:text-[#2e7d4f] transition-colors"
+              >
+                Profil & Kebun
+              </Link>
+              {user?.id && (
+                <Link
+                  to={`/shop/${user.id}`}
+                  className="px-3 md:px-4 py-3 text-[13px] whitespace-nowrap border-b-2 border-transparent text-[#555] hover:text-[#2e7d4f] transition-colors"
+                >
+                  Lihat Toko
+                </Link>
+              )}
             </div>
 
             {/* ===== PRODUK SAYA ===== */}
@@ -826,7 +1032,7 @@ export default function ManageProducts() {
                               <div className="relative w-16 h-16 rounded-[3px] bg-[#f0f0ee] border border-[#ececec] overflow-hidden shrink-0">
                                 {product.image ? (
                                   <img
-                                    src={`https://lapaktani-backend.wasmer.app/storage/${product.image}`}
+                                    src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${product.image}`}
                                     alt={product.name}
                                     className="w-full h-full object-cover"
                                   />
@@ -1179,161 +1385,228 @@ export default function ManageProducts() {
             )}
 
             {/* ===== REKENING TOKO (PENCAIRAN DANA DARI ADMIN) ===== */}
-            {activeSection === "bank" && (
-              <form onSubmit={handleSaveBankAccount} className="space-y-3">
-                <div
-                  className={`hidden md:flex ${card} px-5 py-4 items-center justify-between gap-4`}
-                >
-                  <div>
-                    <h1 className="text-[18px] font-semibold">
-                      Rekening Pencairan Toko
-                    </h1>
-                    <p className="text-[12px] text-[#777] mt-0.5">
-                      Rekening bank atau E-Wallet milikmu untuk menerima
-                      transfer pencairan saldo penjualan dari Admin KebunKita
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSection("list")}
-                    className="text-[13px] text-[#777] hover:text-[#2e7d4f] shrink-0"
-                  >
-                    ← Kembali
-                  </button>
-                </div>
+            {activeSection === "bank" &&
+              (() => {
+                const selectedMethod =
+                  PAYMENT_METHODS.find((m) => m.id === bankName) ||
+                  PAYMENT_METHODS[0];
 
-                <div className="bg-[#f1f8f3] border border-[#cde5d6] p-4 rounded-[3px] text-[13px] text-[#1f5c39] space-y-1">
-                  <div className="font-semibold">
-                    Alur Pembayaran & Pencairan KebunKita
-                  </div>
-                  <p className="text-[12.5px] leading-relaxed text-[#2d6a47]">
-                    Seluruh pembayaran dari pembeli masuk terlebih dahulu ke
-                    rekening resmi platform <strong>KebunKita</strong>. Setelah
-                    pesanan berstatus <strong>Selesai</strong>, pendapatan
-                    bersih tokomu dapat ditarik ke rekening yang terdaftar di
-                    bawah ini melalui menu{" "}
-                    <Link
-                      to="/analytics"
-                      className="underline font-semibold hover:text-[#1f5c39]"
+                return (
+                  <form onSubmit={handleSaveBankAccount} className="space-y-3">
+                    <div
+                      className={`hidden md:flex ${card} px-5 py-4 items-center justify-between gap-4`}
                     >
-                      Statistik & Saldo Toko
-                    </Link>
-                    .
-                  </p>
-                </div>
-
-                <div className={`${card} p-4 md:p-6 space-y-5`}>
-                  <h2 className={cardTitle}>
-                    Detail Rekening Tujuan Pencairan Dana
-                  </h2>
-
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center">
-                    <label className={rowLabel}>
-                      <span className="text-red-500 mr-1">*</span>Bank /
-                      E-Wallet
-                    </label>
-                    <div className="md:col-span-9">
-                      <select
-                        value={bankName}
-                        onChange={(e) => setBankName(e.target.value)}
-                        className={`${inputBase} bg-white`}
-                      >
-                        <optgroup label="Transfer Bank">
-                          <option value="BRI">Bank BRI</option>
-                          <option value="BCA">Bank BCA</option>
-                          <option value="Mandiri">Bank Mandiri</option>
-                          <option value="BSI">
-                            Bank Syariah Indonesia (BSI)
-                          </option>
-                        </optgroup>
-                        <optgroup label="Dompet Digital (E-Wallet)">
-                          <option value="DANA">DANA</option>
-                          <option value="GoPay">GoPay</option>
-                          <option value="OVO">OVO</option>
-                          <option value="ShopeePay">ShopeePay</option>
-                        </optgroup>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center">
-                    <label className={rowLabel}>
-                      <span className="text-red-500 mr-1">*</span>No. Rekening /
-                      No. HP
-                    </label>
-                    <div className="md:col-span-9">
-                      <input
-                        type="text"
-                        value={accountNumber}
-                        onChange={(e) => setAccountNumber(e.target.value)}
-                        placeholder="Contoh: 123401005678532 (atau nomor DANA/GoPay)"
-                        required
-                        className={`${inputBase} font-mono`}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center">
-                    <label className={rowLabel}>
-                      <span className="text-red-500 mr-1">*</span>Atas Nama
-                      (Pemilik)
-                    </label>
-                    <div className="md:col-span-9">
-                      <input
-                        type="text"
-                        value={accountHolder}
-                        onChange={(e) => setAccountHolder(e.target.value)}
-                        placeholder="Sesuai buku tabungan / akun E-Wallet terdaftar"
-                        required
-                        className={inputBase}
-                      />
-                    </div>
-                  </div>
-
-                  {accountNumber && accountHolder && (
-                    <div className="bg-[#fafafa] border border-[#e5e5e5] p-3.5 md:p-4 rounded-[3px]">
-                      <div className="text-[12px] text-[#666] mb-1.5">
-                        Rekening tujuan pencairan dana Admin ke tokomu:
+                      <div>
+                        <h1 className="text-[18px] font-semibold">
+                          Rekening Pencairan Toko
+                        </h1>
+                        <p className="text-[12px] text-[#777] mt-0.5">
+                          Pilih bank atau E-Wallet milikmu untuk menerima
+                          transfer pencairan saldo penjualan dari Admin
+                          KebunKita
+                        </p>
                       </div>
-                      <div className="bg-white border border-[#cde5d6] p-3.5 rounded-[3px] flex flex-wrap items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <span className="inline-block px-2 leading-5 bg-[#2e7d4f] text-white text-[11px] rounded-[2px] mb-1">
-                            {bankName}
-                          </span>
-                          <div className="font-mono font-semibold text-[15px] text-[#222] break-all">
-                            {accountNumber}
-                          </div>
-                          <div className="text-[13px] text-[#666]">
-                            a.n.{" "}
-                            <span className="text-[#222] font-medium">
-                              {accountHolder}
-                            </span>
-                          </div>
-                        </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection("list")}
+                        className="text-[13px] text-[#777] hover:text-[#2e7d4f] shrink-0"
+                      >
+                        ← Kembali
+                      </button>
+                    </div>
+
+                    <div className="bg-[#f1f8f3] border border-[#cde5d6] p-4 rounded-[3px] text-[13px] text-[#1f5c39] space-y-1">
+                      <div className="font-semibold">
+                        Alur Pembayaran & Pencairan KebunKita
+                      </div>
+                      <p className="text-[12.5px] leading-relaxed text-[#2d6a47]">
+                        Seluruh pembayaran dari pembeli masuk terlebih dahulu ke
+                        rekening resmi platform <strong>KebunKita</strong>.
+                        Setelah pesanan berstatus <strong>Selesai</strong>,
+                        pendapatan bersih tokomu dapat ditarik ke rekening yang
+                        terdaftar di bawah ini melalui menu{" "}
                         <Link
                           to="/analytics"
-                          className="px-3.5 py-2 bg-[#e6f2ea] hover:bg-[#d8ecdf] text-[#2e7d4f] text-[12.5px] font-medium rounded-[3px] transition-colors"
+                          className="underline font-semibold hover:text-[#1f5c39]"
                         >
-                          Buka Saldo & Tarik Dana →
+                          Statistik & Saldo Toko
                         </Link>
-                      </div>
+                        .
+                      </p>
                     </div>
-                  )}
-                </div>
 
-                <div
-                  className={`${card} px-4 md:px-5 py-3.5 md:py-4 flex items-center justify-end gap-3`}
-                >
-                  <button
-                    type="submit"
-                    disabled={savingBank}
-                    className={`${btnPrimary} w-full sm:w-auto`}
-                  >
-                    {savingBank ? "Menyimpan..." : "Simpan Rekening Toko"}
-                  </button>
-                </div>
-              </form>
-            )}
+                    <div className={`${card} p-4 md:p-6 space-y-5`}>
+                      <h2 className={cardTitle}>
+                        Detail Rekening Tujuan Pencairan Dana
+                      </h2>
+
+                      {/* Pemilih Logo Bank & E-Wallet */}
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-start">
+                        <label className={`${rowLabel} md:pt-2`}>
+                          <span className="text-red-500 mr-1">*</span>Bank /
+                          E-Wallet
+                        </label>
+                        <div className="md:col-span-9 space-y-4">
+                          {/* Grup Transfer Bank */}
+                          <div>
+                            <div className="text-[11.5px] font-medium text-[#777] mb-2">
+                              Transfer Bank
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                              {PAYMENT_METHODS.filter(
+                                (m) => m.group === "bank"
+                              ).map((method) => {
+                                const isSelected = bankName === method.id;
+                                return (
+                                  <button
+                                    key={method.id}
+                                    type="button"
+                                    onClick={() => setBankName(method.id)}
+                                    title={method.label}
+                                    className={`relative p-2.5 rounded-[3px] border flex items-center justify-center transition-all ${
+                                      isSelected
+                                        ? "border-[#2e7d4f] bg-[#f3f9f5] ring-1 ring-[#2e7d4f]"
+                                        : "border-[#dcdcdc] bg-white hover:border-[#2e7d4f]/60"
+                                    }`}
+                                  >
+                                    <PaymentLogo
+                                      code={method.id}
+                                      className="h-8 w-20"
+                                    />
+                                    {isSelected && (
+                                      <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#2e7d4f] text-white text-[10px] flex items-center justify-center">
+                                        ✓
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* Grup Dompet Digital (E-Wallet) */}
+                          <div>
+                            <div className="text-[11.5px] font-medium text-[#777] mb-2">
+                              Dompet Digital (E-Wallet)
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                              {PAYMENT_METHODS.filter(
+                                (m) => m.group === "ewallet"
+                              ).map((method) => {
+                                const isSelected = bankName === method.id;
+                                return (
+                                  <button
+                                    key={method.id}
+                                    type="button"
+                                    onClick={() => setBankName(method.id)}
+                                    title={method.label}
+                                    className={`relative p-2.5 rounded-[3px] border flex items-center justify-center transition-all ${
+                                      isSelected
+                                        ? "border-[#2e7d4f] bg-[#f3f9f5] ring-1 ring-[#2e7d4f]"
+                                        : "border-[#dcdcdc] bg-white hover:border-[#2e7d4f]/60"
+                                    }`}
+                                  >
+                                    <PaymentLogo
+                                      code={method.id}
+                                      className="h-8 w-20"
+                                    />
+                                    {isSelected && (
+                                      <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#2e7d4f] text-white text-[10px] flex items-center justify-center">
+                                        ✓
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center">
+                        <label className={rowLabel}>
+                          <span className="text-red-500 mr-1">*</span>
+                          {selectedMethod.group === "ewallet"
+                            ? "Nomor HP Terdaftar"
+                            : "Nomor Rekening"}
+                        </label>
+                        <div className="md:col-span-9">
+                          <input
+                            type="text"
+                            value={accountNumber}
+                            onChange={(e) => setAccountNumber(e.target.value)}
+                            placeholder={selectedMethod.placeholder}
+                            required
+                            className={`${inputBase} font-mono`}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center">
+                        <label className={rowLabel}>
+                          <span className="text-red-500 mr-1">*</span>Atas Nama
+                          (Pemilik)
+                        </label>
+                        <div className="md:col-span-9">
+                          <input
+                            type="text"
+                            value={accountHolder}
+                            onChange={(e) => setAccountHolder(e.target.value)}
+                            placeholder="Sesuai buku tabungan / akun E-Wallet terdaftar"
+                            required
+                            className={inputBase}
+                          />
+                        </div>
+                      </div>
+
+                      {accountNumber && accountHolder && (
+                        <div className="bg-[#fafafa] border border-[#e5e5e5] p-3.5 md:p-4 rounded-[3px]">
+                          <div className="text-[12px] text-[#666] mb-1.5">
+                            Rekening tujuan pencairan dana Admin ke tokomu:
+                          </div>
+                          <div className="bg-white border border-[#cde5d6] p-3.5 rounded-[3px] flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <PaymentLogo
+                                code={bankName}
+                                className="h-9 w-22 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="font-mono font-semibold text-[15px] text-[#222] break-all">
+                                  {accountNumber}
+                                </div>
+                                <div className="text-[13px] text-[#666]">
+                                  a.n.{" "}
+                                  <span className="text-[#222] font-medium">
+                                    {accountHolder}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                            <Link
+                              to="/analytics"
+                              className="px-3.5 py-2 bg-[#e6f2ea] hover:bg-[#d8ecdf] text-[#2e7d4f] text-[12.5px] font-medium rounded-[3px] transition-colors"
+                            >
+                              Buka Saldo & Tarik Dana →
+                            </Link>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div
+                      className={`${card} px-4 md:px-5 py-3.5 md:py-4 flex items-center justify-end gap-3`}
+                    >
+                      <button
+                        type="submit"
+                        disabled={savingBank}
+                        className={`${btnPrimary} w-full sm:w-auto`}
+                      >
+                        {savingBank ? "Menyimpan..." : "Simpan Rekening Toko"}
+                      </button>
+                    </div>
+                  </form>
+                );
+              })()}
           </div>
         </div>
       </main>

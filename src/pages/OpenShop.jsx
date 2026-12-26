@@ -3,6 +3,16 @@ import { Link, useNavigate } from "react-router-dom";
 import NotificationBell from "../components/NotificationBell";
 import MobileBottomNav from "../components/MobileBottomNav";
 
+const STORAGE_BASE_URL =
+  "https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani";
+
+const getImageUrl = (path) => {
+  if (!path) return null;
+  const clean = path.replace(/\\/g, "/");
+  if (clean.startsWith("http")) return clean;
+  return `${STORAGE_BASE_URL}/${clean}`;
+};
+
 export default function OpenShop() {
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
@@ -42,11 +52,9 @@ export default function OpenShop() {
   const [coords, setCoords] = useState(null);
   const [locatingGps, setLocatingGps] = useState(false);
 
-  // Foto Logo, KTP, dan Kebun / Nursery
+  // Foto Logo dan Kebun / Nursery
   const [logo, setLogo] = useState(null);
   const [logoPreview, setLogoPreview] = useState(null);
-  const [ktpImage, setKtpImage] = useState(null);
-  const [ktpPreview, setKtpPreview] = useState(null);
   const [farmImage, setFarmImage] = useState(null);
   const [farmPreview, setFarmPreview] = useState(null);
 
@@ -76,6 +84,143 @@ export default function OpenShop() {
           .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
           .join(" ")
       : "";
+
+  const normalizeRegion = (str = "") =>
+    str
+      .toLowerCase()
+      .replace(
+        /^(provinsi|province|daerah istimewa|daerah khusus ibukota|dki|di|kabupaten|kab\.|kota|city|kecamatan|kec\.|kelurahan|kel\.|desa)\s+/gi,
+        ""
+      )
+      .replace(/\s+(city|regency|province)$/gi, "")
+      .replace(/[^a-z0-9\s]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const syncRegionDropdowns = async (
+    { stateText, cityText, districtText, villageText, extraCandidates = [] },
+    provSource = provinces
+  ) => {
+    let provList = provSource;
+    if (!provList || provList.length === 0) {
+      const pRes = await fetch(
+        "https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json"
+      );
+      provList = await pRes.json();
+      if (Array.isArray(provList)) setProvinces(provList);
+    }
+
+    const normState = normalizeRegion(stateText);
+    if (!normState) return false;
+
+    const matchedProv = provList.find((p) => {
+      const np = normalizeRegion(p.name);
+      return (
+        np === normState || np.includes(normState) || normState.includes(np)
+      );
+    });
+
+    if (!matchedProv) return false;
+
+    setSelectedProvince({ id: matchedProv.id, name: matchedProv.name });
+    setSelectedRegency({ id: "", name: "" });
+    setSelectedDistrict({ id: "", name: "" });
+    setSelectedVillage({ id: "", name: "" });
+    setRegencies([]);
+    setDistricts([]);
+    setVillages([]);
+
+    const rRes = await fetch(
+      `https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${matchedProv.id}.json`
+    );
+    const rData = await rRes.json();
+    if (!Array.isArray(rData)) return true;
+    setRegencies(rData);
+
+    const normCity = normalizeRegion(cityText);
+    if (!normCity) return true;
+
+    const isKota = /^kota\b|\bcity$/i.test((cityText || "").trim());
+    const matchedReg =
+      rData.find((r) => {
+        const nr = normalizeRegion(r.name);
+        const regIsKota = r.name.toLowerCase().startsWith("kota ");
+        return nr === normCity && regIsKota === isKota;
+      }) ||
+      rData.find((r) => {
+        const nr = normalizeRegion(r.name);
+        return (
+          nr === normCity || nr.includes(normCity) || normCity.includes(nr)
+        );
+      });
+
+    if (!matchedReg) return true;
+    setSelectedRegency({ id: matchedReg.id, name: matchedReg.name });
+
+    const dRes = await fetch(
+      `https://www.emsifa.com/api-wilayah-indonesia/api/districts/${matchedReg.id}.json`
+    );
+    const dData = await dRes.json();
+    if (!Array.isArray(dData)) return true;
+    setDistricts(dData);
+
+    const cityShort = normalizeRegion(matchedReg.name);
+    const rawDistrictCandidates = [
+      districtText,
+      villageText,
+      ...extraCandidates,
+    ]
+      .filter(Boolean)
+      .map(normalizeRegion)
+      .filter(Boolean);
+
+    const expandedDistrictCandidates = [];
+    for (const cand of rawDistrictCandidates) {
+      expandedDistrictCandidates.push(cand);
+      if (cityShort && !cand.startsWith(cityShort)) {
+        expandedDistrictCandidates.push(`${cityShort} ${cand}`);
+      }
+    }
+
+    const matchedDist =
+      dData.find((d) =>
+        expandedDistrictCandidates.includes(normalizeRegion(d.name))
+      ) ||
+      dData.find((d) => {
+        const nd = normalizeRegion(d.name);
+        return expandedDistrictCandidates.some(
+          (c) => nd.includes(c) || c.includes(nd)
+        );
+      });
+
+    if (!matchedDist) return true;
+    setSelectedDistrict({ id: matchedDist.id, name: matchedDist.name });
+
+    const vRes = await fetch(
+      `https://www.emsifa.com/api-wilayah-indonesia/api/villages/${matchedDist.id}.json`
+    );
+    const vData = await vRes.json();
+    if (!Array.isArray(vData)) return true;
+    setVillages(vData);
+
+    const villageCandidates = [villageText, districtText, ...extraCandidates]
+      .filter(Boolean)
+      .map(normalizeRegion)
+      .filter((c) => c && c !== normalizeRegion(matchedDist.name));
+
+    const matchedVill =
+      vData.find((v) => villageCandidates.includes(normalizeRegion(v.name))) ||
+      vData.find((v) => {
+        const nv = normalizeRegion(v.name);
+        return villageCandidates.some((c) => nv.includes(c) || c.includes(nv));
+      });
+
+    if (matchedVill) {
+      setSelectedVillage({ id: matchedVill.id, name: matchedVill.name });
+    }
+
+    return true;
+  };
 
   // Ambil Daftar Provinsi Indonesia
   useEffect(() => {
@@ -121,7 +266,6 @@ export default function OpenShop() {
       if (result.success && result.data) {
         setShop(result.data);
 
-        // Pastikan role di localStorage otomatis berubah menjadi 'petani' jika toko sudah disetujui
         if (
           result.data.status === "approved" &&
           latestUser &&
@@ -138,19 +282,10 @@ export default function OpenShop() {
           setAddress(result.data.address || "");
           setPhone(result.data.phone || "");
           if (result.data.logo) {
-            setLogoPreview(
-              `https://lapaktani-backend.wasmer.app/storage/${result.data.logo}`
-            );
-          }
-          if (result.data.ktp_image) {
-            setKtpPreview(
-              `https://lapaktani-backend.wasmer.app/storage/${result.data.ktp_image}`
-            );
+            setLogoPreview(getImageUrl(result.data.logo));
           }
           if (result.data.farm_image) {
-            setFarmPreview(
-              `https://lapaktani-backend.wasmer.app/storage/${result.data.farm_image}`
-            );
+            setFarmPreview(getImageUrl(result.data.farm_image));
           }
         }
       }
@@ -265,7 +400,7 @@ export default function OpenShop() {
     streetDetail,
   ]);
 
-  // Deteksi Lokasi GPS Perangkat untuk Titik Kebun
+  // Deteksi Lokasi GPS & Isi Otomatis Dropdown Wilayah Kebun
   const handleUseCurrentGps = () => {
     if (!navigator.geolocation) {
       showToast("Browser tidak mendukung deteksi lokasi GPS.", "error");
@@ -274,39 +409,99 @@ export default function OpenShop() {
     setLocatingGps(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        const lat = pos.coords.latitude.toFixed(6);
-        const lng = pos.coords.longitude.toFixed(6);
-        setCoords({ lat, lng });
+        const { latitude, longitude } = pos.coords;
+        setCoords({
+          lat: latitude.toFixed(6),
+          lng: longitude.toFixed(6),
+        });
 
         try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=id`
+          const geoRes = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
+            { headers: { "Accept-Language": "id" } }
           );
-          const data = await res.json();
-          if (data?.display_name) {
-            setAddress(`${data.display_name} (${lat}, ${lng})`);
+          const geoData = await geoRes.json();
+          const addr = geoData?.address || {};
+
+          const rawState = addr.state || addr.region || "";
+          const rawCity =
+            addr.city || addr.county || addr.town || addr.municipality || "";
+          const rawDistrict =
+            addr.city_district ||
+            addr.district ||
+            addr.suburb ||
+            addr.borough ||
+            "";
+          const rawVillage =
+            addr.village ||
+            addr.suburb ||
+            addr.quarter ||
+            addr.neighbourhood ||
+            addr.hamlet ||
+            "";
+          const rawRoad = [addr.road, addr.house_number]
+            .filter(Boolean)
+            .join(" ");
+
+          const displayParts = (geoData?.display_name || "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+
+          const extraCandidates = [
+            addr.suburb,
+            addr.city_district,
+            addr.district,
+            addr.quarter,
+            addr.village,
+            addr.neighbourhood,
+            addr.hamlet,
+            ...displayParts,
+          ].filter(Boolean);
+
+          setStreetDetail(rawRoad || "");
+
+          const matched = await syncRegionDropdowns({
+            stateText: rawState,
+            cityText: rawCity,
+            districtText: rawDistrict,
+            villageText: rawVillage,
+            extraCandidates,
+          });
+
+          if (matched) {
             showToast(
-              "Titik koordinat GPS & alamat kebun berhasil terdeteksi!",
+              "Lokasi GPS kebun berhasil dideteksi dan kolom wilayah terisi otomatis!",
+              "success"
+            );
+          } else if (geoData?.display_name) {
+            setAddress(geoData.display_name);
+            showToast(
+              "Koordinat GPS & alamat kebun berhasil diambil.",
               "success"
             );
           } else {
-            setAddress(
-              (prev) => `${prev ? prev + " " : ""}(Koordinat: ${lat}, ${lng})`
+            showToast(
+              "Koordinat ditemukan, silakan pilih wilayah secara manual.",
+              "error"
             );
-            showToast("Koordinat GPS kebun berhasil dikunci!", "success");
           }
         } catch {
-          setAddress(
-            (prev) => `${prev ? prev + " " : ""}(Koordinat: ${lat}, ${lng})`
-          );
-          showToast("Koordinat GPS kebun berhasil dikunci!", "success");
+          showToast("Gagal menerjemahkan koordinat GPS ke alamat.", "error");
         } finally {
           setLocatingGps(false);
         }
       },
-      () => {
+      (err) => {
         setLocatingGps(false);
-        showToast("Izin akses lokasi ditolak atau GPS tidak aktif.", "error");
+        if (err.code === 1) {
+          showToast(
+            "Izin akses lokasi ditolak. Aktifkan izin lokasi di browser kamu.",
+            "error"
+          );
+        } else {
+          showToast("Tidak dapat mengambil lokasi GPS saat ini.", "error");
+        }
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -317,14 +512,6 @@ export default function OpenShop() {
     if (file) {
       setLogo(file);
       setLogoPreview(URL.createObjectURL(file));
-    }
-  };
-
-  const handleKtpChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setKtpImage(file);
-      setKtpPreview(URL.createObjectURL(file));
     }
   };
 
@@ -347,11 +534,6 @@ export default function OpenShop() {
       return;
     }
 
-    if (!ktpImage && !ktpPreview) {
-      showToast("Foto KTP wajib diunggah untuk verifikasi identitas!", "error");
-      return;
-    }
-
     if (!farmImage && !farmPreview) {
       showToast(
         "Foto kebun / nursery wajib diunggah sebagai bukti penjual!",
@@ -367,7 +549,6 @@ export default function OpenShop() {
     formData.append("address", address);
     formData.append("phone", phone);
     if (logo) formData.append("logo", logo);
-    if (ktpImage) formData.append("ktp_image", ktpImage);
     if (farmImage) formData.append("farm_image", farmImage);
 
     try {
@@ -532,7 +713,7 @@ export default function OpenShop() {
                 Isi Profil Toko
               </span>
               <span className="text-[11px] text-[#999] hidden sm:block">
-                Nama nursery, KTP & foto kebun
+                Nama nursery, alamat & foto kebun
               </span>
             </div>
 
@@ -583,7 +764,6 @@ export default function OpenShop() {
             <div className="h-24 bg-[#e9e9e9] rounded w-full"></div>
           </div>
         ) : shop?.status === "pending" ? (
-          /* ===== MENUNGGU VERIFIKASI ADMIN ===== */
           <div
             className={`${card} border-t-[3px] border-t-amber-500 p-6 md:p-10 text-center`}
           >
@@ -595,9 +775,9 @@ export default function OpenShop() {
             </h1>
             <p className="text-[13px] md:text-[14px] text-[#777] max-w-lg mx-auto leading-relaxed mb-6">
               Terima kasih telah mendaftar sebagai mitra penjual KebunKita. Tim
-              Admin kami sedang memverifikasi data KTP dan foto kebun/nursery
-              milikmu. Kamu bisa mulai mengunggah koleksi bunga, tanaman hias,
-              dan bibit buah segera setelah disetujui.
+              Admin kami sedang memverifikasi profil usaha dan foto
+              kebun/nursery milikmu. Kamu bisa mulai mengunggah koleksi bunga,
+              tanaman hias, dan bibit buah segera setelah disetujui.
             </p>
 
             <div className="max-w-md mx-auto bg-[#fafafa] border border-[#ececec] rounded-[3px] p-4 text-left text-[13px] space-y-2.5 mb-6">
@@ -620,7 +800,6 @@ export default function OpenShop() {
             </Link>
           </div>
         ) : shop?.status === "approved" ? (
-          /* ===== TOKO AKTIF ===== */
           <div
             className={`${card} border-t-[3px] border-t-[#2e7d4f] p-6 md:p-10 text-center`}
           >
@@ -644,7 +823,6 @@ export default function OpenShop() {
             </Link>
           </div>
         ) : (
-          /* ===== FORM PENDAFTARAN (ATAU PENGAJUAN ULANG) ===== */
           <form onSubmit={handleSubmit} className="space-y-3">
             {shop?.status === "rejected" && (
               <div className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 p-4 rounded-[3px]">
@@ -655,7 +833,7 @@ export default function OpenShop() {
                   Alasan:{" "}
                   <strong>
                     {shop.rejection_reason ||
-                      "Data identitas atau foto kebun belum lengkap/jelas."}
+                      "Data usaha atau foto kebun belum lengkap/jelas."}
                   </strong>
                 </p>
                 <p className="text-[12px] text-red-600 mt-1">
@@ -779,97 +957,7 @@ export default function OpenShop() {
                 <label className={`${rowLabel} md:pt-2`}>
                   <span className="text-red-500 mr-1">*</span>Wilayah Kebun
                 </label>
-                <div className="md:col-span-9 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <select
-                    value={selectedProvince.id}
-                    onChange={handleProvinceChange}
-                    className={`${inputBase} bg-white`}
-                  >
-                    <option value="">-- Pilih Provinsi --</option>
-                    {provinces.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {toTitleCase(p.name)}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={selectedRegency.id}
-                    onChange={handleRegencyChange}
-                    disabled={!selectedProvince.id}
-                    className={`${inputBase} bg-white disabled:bg-[#fafafa] disabled:text-[#999]`}
-                  >
-                    <option value="">-- Pilih Kabupaten / Kota --</option>
-                    {regencies.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {toTitleCase(r.name)}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={selectedDistrict.id}
-                    onChange={handleDistrictChange}
-                    disabled={!selectedRegency.id}
-                    className={`${inputBase} bg-white disabled:bg-[#fafafa] disabled:text-[#999]`}
-                  >
-                    <option value="">-- Pilih Kecamatan --</option>
-                    {districts.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {toTitleCase(d.name)}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={selectedVillage.id}
-                    onChange={handleVillageChange}
-                    disabled={!selectedDistrict.id}
-                    className={`${inputBase} bg-white disabled:bg-[#fafafa] disabled:text-[#999]`}
-                  >
-                    <option value="">-- Pilih Kelurahan / Desa --</option>
-                    {villages.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {toTitleCase(v.name)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Detail Jalan / Patokan Kebun */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-3 items-center">
-                <label className={rowLabel}>Detail Jalan / Patokan</label>
-                <div className="md:col-span-9">
-                  <input
-                    type="text"
-                    value={streetDetail}
-                    onChange={(e) => setStreetDetail(e.target.value)}
-                    placeholder="Contoh: Jl. Jamin Ginting Km. 12, Samping Gerbang Perumahan..."
-                    className={inputBase}
-                  />
-                </div>
-              </div>
-
-              {/* Alamat Lengkap Kebun + Tombol GPS & Peta Lokasi */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-3 items-start">
-                <label className={`${rowLabel} md:pt-2`}>
-                  <span className="text-red-500 mr-1">*</span>Alamat Lengkap
-                  Kebun
-                </label>
                 <div className="md:col-span-9 space-y-2.5">
-                  <textarea
-                    value={address}
-                    onChange={(e) => {
-                      setAddress(e.target.value);
-                      setCoords(null);
-                    }}
-                    placeholder="Alamat lengkap kebun / nursery akan terisi otomatis dari pilihan wilayah di atas..."
-                    rows="3"
-                    className={inputBase}
-                    required
-                  ></textarea>
-
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
                       type="button"
@@ -881,20 +969,133 @@ export default function OpenShop() {
                         ? "Mendeteksi titik lokasi kebun..."
                         : "Gunakan Lokasi GPS Kebun Saat Ini"}
                     </button>
-
-                    {mapQuery && (
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[12px] text-[#2e7d4f] hover:underline"
-                      >
-                        Buka di Google Maps
-                      </a>
-                    )}
+                    <span className="text-[11px] text-[#888]">
+                      Isi wilayah otomatis lewat GPS atau pilih manual
+                    </span>
                   </div>
 
-                  {/* Pratinjau Peta Google Maps */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <select
+                      value={selectedProvince.id}
+                      onChange={handleProvinceChange}
+                      className={`${inputBase} bg-white`}
+                    >
+                      <option value="">-- Pilih Provinsi --</option>
+                      {provinces.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {toTitleCase(p.name)}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={selectedRegency.id}
+                      onChange={handleRegencyChange}
+                      disabled={!selectedProvince.id}
+                      className={`${inputBase} bg-white disabled:bg-[#fafafa] disabled:text-[#999]`}
+                    >
+                      <option value="">-- Pilih Kabupaten / Kota --</option>
+                      {regencies.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {toTitleCase(r.name)}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={selectedDistrict.id}
+                      onChange={handleDistrictChange}
+                      disabled={!selectedRegency.id}
+                      className={`${inputBase} bg-white disabled:bg-[#fafafa] disabled:text-[#999]`}
+                    >
+                      <option value="">-- Pilih Kecamatan --</option>
+                      {districts.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {toTitleCase(d.name)}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={selectedVillage.id}
+                      onChange={handleVillageChange}
+                      disabled={!selectedDistrict.id}
+                      className={`${inputBase} bg-white disabled:bg-[#fafafa] disabled:text-[#999]`}
+                    >
+                      <option value="">-- Pilih Kelurahan / Desa --</option>
+                      {villages.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {toTitleCase(v.name)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Detail Jalan / Patokan Kebun (tidak mereset pin GPS) */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-3 items-center">
+                <label className={rowLabel}>Detail Jalan / Patokan</label>
+                <div className="md:col-span-9">
+                  <input
+                    type="text"
+                    value={streetDetail}
+                    onChange={(e) => {
+                      setStreetDetail(e.target.value);
+                    }}
+                    placeholder="Contoh: Jl. Jamin Ginting Km. 12, Samping Gerbang Perumahan..."
+                    className={inputBase}
+                  />
+                </div>
+              </div>
+
+              {/* Alamat Lengkap Kebun + Peta Lokasi */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-3 items-start">
+                <label className={`${rowLabel} md:pt-2`}>
+                  <span className="text-red-500 mr-1">*</span>Alamat Lengkap
+                  Kebun
+                </label>
+                <div className="md:col-span-9 space-y-2.5">
+                  <textarea
+                    value={address}
+                    onChange={(e) => {
+                      setAddress(e.target.value);
+                    }}
+                    placeholder="Alamat lengkap kebun / nursery akan terisi otomatis dari pilihan wilayah di atas..."
+                    rows="3"
+                    className={inputBase}
+                    required
+                  ></textarea>
+
+                  {mapQuery && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-[#777]">
+                        {coords
+                          ? `Pin GPS terkunci: ${coords.lat}, ${coords.lng}`
+                          : "Titik peta berdasarkan wilayah alamat"}
+                      </span>
+                      <div className="flex items-center gap-3">
+                        {coords && (
+                          <button
+                            type="button"
+                            onClick={() => setCoords(null)}
+                            className="text-[11px] text-[#777] hover:text-red-600 underline"
+                          >
+                            Reset Pin GPS
+                          </button>
+                        )}
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[12px] text-[#2e7d4f] hover:underline"
+                        >
+                          Buka di Google Maps
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
                   {mapQuery && (
                     <div className="border border-[#d0d0d0] rounded-[3px] overflow-hidden bg-[#fafafa]">
                       <iframe
@@ -910,72 +1111,20 @@ export default function OpenShop() {
               </div>
             </div>
 
-            {/* Verifikasi identitas */}
+            {/* Bukti Kebun / Nursery */}
             <div className={`${card} p-4 md:p-7 space-y-5 md:space-y-6`}>
               <div className={cardHead}>
                 <h2 className="text-[15px] font-semibold">
-                  Verifikasi Identitas & Bukti Kebun
+                  Bukti Kebun / Nursery
                 </h2>
                 <p className="text-[12px] text-[#777] mt-0.5">
-                  Data ini hanya dilihat oleh Admin KebunKita untuk memastikan
-                  keaslian penjual lokal
+                  Data ini dilihat oleh Admin KebunKita untuk memastikan keaslian
+                  kebun atau nursery lokal
                 </p>
               </div>
 
-              {/* KTP */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3 items-start">
-                <label className={`${rowLabel} md:pt-2`}>
-                  <span className="text-red-500 mr-1">*</span>Foto KTP
-                </label>
-                <div className="md:col-span-9 flex flex-col sm:flex-row sm:items-center gap-3 md:gap-4">
-                  <label
-                    htmlFor="ktpInput"
-                    className={`${dropZone} w-full sm:w-48 h-36 sm:h-32 rounded-[3px] shrink-0 relative group`}
-                  >
-                    {ktpPreview ? (
-                      <>
-                        <img
-                          src={ktpPreview}
-                          alt="KTP Preview"
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                          <span className="text-white text-[12px] border border-white/70 px-2.5 py-1 rounded-[2px]">
-                            Ganti foto KTP
-                          </span>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="text-center p-2">
-                        <span className="text-[13px] text-[#555] block">
-                          Unggah foto KTP
-                        </span>
-                        <span className="text-[11px] text-[#999]">
-                          Klik untuk memilih file
-                        </span>
-                      </div>
-                    )}
-                  </label>
-                  <input
-                    id="ktpInput"
-                    type="file"
-                    accept="image/*"
-                    onChange={handleKtpChange}
-                    className="hidden"
-                  />
-                  <div className="text-[12px] text-[#777] space-y-1 max-w-xs">
-                    <p className="text-[#444]">Ketentuan foto KTP</p>
-                    <p>
-                      Pastikan nama dan foto pada KTP terlihat jelas & tidak
-                      buram.
-                    </p>
-                    <p>Format JPG, PNG, atau WEBP maksimal 2MB.</p>
-                  </div>
-                </div>
-              </div>
-
               {/* Kebun */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3 items-start pt-4 border-t border-[#efefef]">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3 items-start">
                 <label className={`${rowLabel} md:pt-2`}>
                   <span className="text-red-500 mr-1">*</span>Foto Kebun /
                   Nursery

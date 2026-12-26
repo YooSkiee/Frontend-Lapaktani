@@ -31,21 +31,21 @@ export default function App() {
   return (
     <Router>
       <Routes>
-        {/* RUTE PUBLIK */}
+        {/* RUTE PUBLIK (Bisa diakses tanpa login) */}
+        <Route path="/" element={<Home />} />
+        <Route path="/product/:id" element={<ProductDetail />} />
+        <Route path="/shop/:sellerId" element={<ShopProfile />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/open-shop" element={<OpenShop />} />
-        <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="/shop/:sellerId" element={<ShopProfile />} />
 
         {/* RUTE UMUM (Wajib Login) */}
-        <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+        <Route path="/open-shop" element={<ProtectedRoute><OpenShop /></ProtectedRoute>} />
+        <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
         <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
         <Route path="/chat/:userId" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
         <Route path="/cart" element={<ProtectedRoute><Cart /></ProtectedRoute>} />
         <Route path="/invoice/:id" element={<ProtectedRoute><Invoice /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-        <Route path="/product/:id" element={<ProtectedRoute><ProductDetail /></ProtectedRoute>} />
         <Route path="/my-orders" element={<ProtectedRoute><OrderHistory /></ProtectedRoute>} />
 
         {/* RUTE KHUSUS PETANI / SELLER */}

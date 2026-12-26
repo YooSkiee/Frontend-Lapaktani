@@ -271,7 +271,7 @@ export default function Analytics() {
 
   const avatarPath = currentUser?.avatar || shopInfo?.user?.avatar;
   const avatarUrl = avatarPath
-    ? `https://lapaktani-backend.wasmer.app/storage/${avatarPath}`
+    ? `https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${avatarPath}`
     : null;
   const displayShopName =
     shopInfo?.shop_name || currentUser?.name || "Toko Bunga";
@@ -921,7 +921,7 @@ export default function Analytics() {
                               type="button"
                               onClick={() =>
                                 setPreviewProof(
-                                  `https://lapaktani-backend.wasmer.app/storage/${p.transfer_proof}`
+                                  `https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${p.transfer_proof}`
                                 )
                               }
                               className="px-3.5 py-1.5 border border-[#d0d0d0] hover:border-[#2e7d4f] text-[12px] text-[#2e7d4f] rounded-[3px] shrink-0"

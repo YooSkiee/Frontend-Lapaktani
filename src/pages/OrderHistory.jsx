@@ -4,6 +4,91 @@ import NotificationBell from "../components/NotificationBell";
 import MobileBottomNav from "../components/MobileBottomNav";
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const SUPABASE_PUBLIC_BASE =
+  "https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani";
+const ACTIVE_COURIER_HOST =
+  "https://manufacturers-cfr-containers-event.trycloudflare.com";
+
+function resolveStorageUrl(path) {
+  if (!path) return "";
+  const raw = String(path).trim();
+  if (!raw) return "";
+
+  // Biarkan URL Supabase Storage apa adanya
+  if (raw.toLowerCase().includes("/storage/v1/object/")) {
+    return raw;
+  }
+
+  // Jika URL berasal dari backend kurir (trycloudflare.com lama/aktif atau localhost:8000)
+  const tunnelMatch = raw.match(
+    /^https?:\/\/[^/]+(?:\/api)?(\/(?:storage\/)?(?:courier-photos|delivery-proofs|delivery_proofs|proofs)\/.+)$/i
+  );
+  if (tunnelMatch) {
+    const subPath = tunnelMatch[1];
+    const normalized = subPath.replace(/^\/storage\//i, "/");
+    if (/^\/courier-photos\//i.test(normalized)) {
+      return `${ACTIVE_COURIER_HOST}/api${normalized}`;
+    }
+    if (/^\/(?:delivery-proofs|delivery_proofs|proofs)\//i.test(normalized)) {
+      const fileName = normalized.replace(
+        /^\/(?:delivery-proofs|delivery_proofs|proofs)\//i,
+        ""
+      );
+      return `${ACTIVE_COURIER_HOST}/api/delivery-proofs/${fileName}`;
+    }
+    return `${ACTIVE_COURIER_HOST}${subPath}`;
+  }
+
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+
+  // Path relatif milik foto/bukti kurir
+  const clean = raw.replace(/^\/+/, "");
+  const cleanNoStorage = clean.replace(/^(?:storage\/|api\/)+/i, "");
+  if (/^courier-photos\//i.test(cleanNoStorage)) {
+    return `${ACTIVE_COURIER_HOST}/api/${cleanNoStorage}`;
+  }
+  if (/^(?:delivery-proofs|delivery_proofs|proofs)\//i.test(cleanNoStorage)) {
+    const fileName = cleanNoStorage.replace(
+      /^(?:delivery-proofs|delivery_proofs|proofs)\//i,
+      ""
+    );
+    return `${ACTIVE_COURIER_HOST}/api/delivery-proofs/${fileName}`;
+  }
+
+  return `${SUPABASE_PUBLIC_BASE}/${clean}`;
+}
+
+function getDeliveryProofInfo(order) {
+  const rawPhoto =
+    order?.delivery_proof ||
+    order?.proof_photo_url ||
+    order?.proof_photo ||
+    order?.courier_proof ||
+    order?.delivery?.proof_photo_url ||
+    order?.delivery?.proof_photo ||
+    null;
+
+  const note =
+    order?.delivery_note ||
+    order?.courier_note ||
+    order?.delivery?.delivery_note ||
+    order?.delivery?.notes ||
+    null;
+
+  const receivedAt =
+    order?.received_at ||
+    order?.delivered_at ||
+    order?.delivery?.completed_at ||
+    order?.delivery?.delivered_at ||
+    null;
+
+  return {
+    rawPhoto: rawPhoto ? String(rawPhoto).trim() : "",
+    photoUrl: rawPhoto ? resolveStorageUrl(rawPhoto) : "",
+    note,
+    receivedAt,
+  };
+}
 
 function getPaymentDeadlineInfo(createdAt, nowMs) {
   if (!createdAt) {
@@ -49,6 +134,7 @@ export default function OrderHistory() {
   const [orders, setOrders] = useState([]);
   const [disputes, setDisputes] = useState([]);
   const [reviewedKeys, setReviewedKeys] = useState([]);
+  const [fallbackProofIds, setFallbackProofIds] = useState({});
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("semua");
   const [payingOrderId, setPayingOrderId] = useState(null);
@@ -835,6 +921,18 @@ export default function OrderHistory() {
               const { shopName, sellerId: sellerUserId } =
                 getOrderShopInfo(order);
 
+              const proofInfo = getDeliveryProofInfo(order);
+              const canFallbackSupabase =
+                Boolean(proofInfo.rawPhoto) &&
+                !/^https?:\/\//i.test(proofInfo.rawPhoto);
+              const supabaseProofUrl = canFallbackSupabase
+                ? `${SUPABASE_PUBLIC_BASE}/${proofInfo.rawPhoto.replace(/^\/+/, "")}`
+                : "";
+              const proofHref =
+                fallbackProofIds[order.id] && supabaseProofUrl
+                  ? supabaseProofUrl
+                  : proofInfo.photoUrl;
+
               const unreviewedItems = (order.items || []).filter(
                 (item) =>
                   item.product?.id &&
@@ -925,7 +1023,7 @@ export default function OrderHistory() {
                                 <div className="w-16 h-16 rounded-[3px] bg-[#f0f0ee] border border-[#ececec] overflow-hidden shrink-0">
                                   {productObj?.image ? (
                                     <img
-                                      src={`https://lapaktani-backend.wasmer.app/storage/${productObj.image}`}
+                                      src={resolveStorageUrl(productObj.image)}
                                       alt={productObj?.name}
                                       className="w-full h-full object-cover"
                                     />
@@ -1035,21 +1133,21 @@ export default function OrderHistory() {
                     </div>
 
                     {/* BUKTI PENERIMAAN */}
-                    {order.delivery_proof && (
+                    {proofInfo.photoUrl && (
                       <div className="bg-[#f1f8f3] border border-[#cde5d6] rounded-[3px] p-3 flex items-center justify-between gap-3">
                         <div className="space-y-0.5 min-w-0">
                           <div className="text-[12px] font-medium text-[#1f5c39]">
                             Bukti Tanaman Diterima Pembeli
                           </div>
-                          {order.delivery_note && (
+                          {proofInfo.note && (
                             <p className="text-[12px] text-[#555] italic truncate">
-                              "{order.delivery_note}"
+                              "{proofInfo.note}"
                             </p>
                           )}
-                          {order.received_at && (
+                          {proofInfo.receivedAt && (
                             <div className="text-[11px] text-[#888]">
                               Dikonfirmasi pada{" "}
-                              {new Date(order.received_at).toLocaleString(
+                              {new Date(proofInfo.receivedAt).toLocaleString(
                                 "id-ID",
                                 {
                                   day: "numeric",
@@ -1064,16 +1162,27 @@ export default function OrderHistory() {
                         </div>
 
                         <a
-                          href={`https://lapaktani-backend.wasmer.app/storage/${order.delivery_proof}`}
+                          href={proofHref}
                           target="_blank"
                           rel="noreferrer"
                           className="shrink-0"
                           title="Klik untuk memperbesar foto bukti"
                         >
                           <img
-                            src={`https://lapaktani-backend.wasmer.app/storage/${order.delivery_proof}`}
+                            src={proofHref}
+                            onError={() => {
+                              if (
+                                canFallbackSupabase &&
+                                !fallbackProofIds[order.id]
+                              ) {
+                                setFallbackProofIds((prev) => ({
+                                  ...prev,
+                                  [order.id]: true,
+                                }));
+                              }
+                            }}
                             alt="Bukti Tanaman Sampai"
-                            className="w-14 h-14 rounded-[3px] object-cover border border-[#cde5d6] hover:opacity-90"
+                            className="w-14 h-14 rounded-[3px] object-cover border border-[#cde5d6] hover:opacity-90 bg-white"
                           />
                         </a>
                       </div>
@@ -1367,7 +1476,7 @@ export default function OrderHistory() {
                     <div className="flex items-center gap-3 min-w-0">
                       {prod.image ? (
                         <img
-                          src={`https://lapaktani-backend.wasmer.app/storage/${prod.image}`}
+                          src={resolveStorageUrl(prod.image)}
                           alt={prod.name}
                           className="w-12 h-12 rounded-[3px] object-cover border border-[#ececec] shrink-0"
                         />
@@ -1431,7 +1540,7 @@ export default function OrderHistory() {
               <div className="flex items-center gap-3 bg-[#fafafa] p-3 rounded-[3px] border border-[#ececec]">
                 {reviewModal.product.image ? (
                   <img
-                    src={`https://lapaktani-backend.wasmer.app/storage/${reviewModal.product.image}`}
+                    src={resolveStorageUrl(reviewModal.product.image)}
                     alt={reviewModal.product.name}
                     className="w-12 h-12 rounded-[3px] object-cover border border-[#ececec] shrink-0"
                   />

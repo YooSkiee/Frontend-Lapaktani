@@ -1372,7 +1372,7 @@ export default function ProductDetail() {
                 <div className="relative w-full aspect-square bg-[#f0f0ee] rounded-[3px] overflow-hidden border border-[#ececec]">
                   {activeImage ? (
                     <img
-                      src={`https://lapaktani-backend.wasmer.app/storage/${activeImage}`}
+                      src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${activeImage}`}
                       alt={product.name}
                       className="w-full h-full object-cover"
                     />
@@ -1403,7 +1403,7 @@ export default function ProductDetail() {
                         }`}
                       >
                         <img
-                          src={`https://lapaktani-backend.wasmer.app/storage/${imgPath}`}
+                          src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${imgPath}`}
                           alt={`${product.name} ${idx + 1}`}
                           className="w-full h-full object-cover"
                         />
@@ -1577,7 +1577,7 @@ export default function ProductDetail() {
                 >
                   {sellerAvatar ? (
                     <img
-                      src={`https://lapaktani-backend.wasmer.app/storage/${sellerAvatar}`}
+                      src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${sellerAvatar}`}
                       alt={
                         product.shop?.shop_name ||
                         product.farmer?.name ||
@@ -1707,7 +1707,7 @@ export default function ProductDetail() {
                           <div className="relative aspect-square bg-[#f0f0ee] overflow-hidden">
                             {item.image ? (
                               <img
-                                src={`https://lapaktani-backend.wasmer.app/storage/${item.image}`}
+                                src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${item.image}`}
                                 alt={item.name}
                                 loading="lazy"
                                 className="w-full h-full object-cover"
@@ -1874,7 +1874,7 @@ export default function ProductDetail() {
                     >
                       {rev.user?.avatar ? (
                         <img
-                          src={`https://lapaktani-backend.wasmer.app/storage/${rev.user.avatar}`}
+                          src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${rev.user.avatar}`}
                           alt={rev.user?.name}
                           className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover border border-[#ececec] shrink-0"
                         />
@@ -1919,14 +1919,14 @@ export default function ProductDetail() {
 
                         {rev.image && (
                           <a
-                            href={`https://lapaktani-backend.wasmer.app/storage/${rev.image}`}
+                            href={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${rev.image}`}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-block pt-1.5"
                             title="Klik untuk memperbesar foto ulasan"
                           >
                             <img
-                              src={`https://lapaktani-backend.wasmer.app/storage/${rev.image}`}
+                              src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${rev.image}`}
                               alt="Foto Ulasan Pembeli"
                               className="w-20 h-20 md:w-24 md:h-24 object-cover rounded-[3px] border border-[#ececec] hover:opacity-90"
                             />
@@ -2095,7 +2095,7 @@ export default function ProductDetail() {
                 <div className="flex items-start gap-3">
                   {product.image ? (
                     <img
-                      src={`https://lapaktani-backend.wasmer.app/storage/${product.image}`}
+                      src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${product.image}`}
                       alt={product.name}
                       className="w-16 h-16 rounded-[2px] object-cover border border-[#ececec] shrink-0"
                     />

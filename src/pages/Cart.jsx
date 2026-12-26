@@ -638,7 +638,7 @@ export default function Cart() {
                     >
                       {item.product.image ? (
                         <img
-                          src={`https://lapaktani-backend.wasmer.app/storage/${item.product.image}`}
+                          src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${item.product.image}`}
                           alt={item.product.name}
                           className="w-full h-full object-cover"
                         />

@@ -141,7 +141,7 @@ export default function ShopProfile() {
 
   const activeFarmPhoto = farmPhotos[activeFarmIdx] || farmPhotos[0] || null;
   const coverImageUrl = activeFarmPhoto
-    ? `https://lapaktani-backend.wasmer.app/storage/${activeFarmPhoto}`
+    ? `https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${activeFarmPhoto}`
     : null;
 
   // Auto-slide halus jika foto kebun lebih dari 1
@@ -335,7 +335,7 @@ export default function ShopProfile() {
                     <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
                       {shopAvatar ? (
                         <img
-                          src={`https://lapaktani-backend.wasmer.app/storage/${shopAvatar}`}
+                          src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${shopAvatar}`}
                           alt={shopName}
                           className="w-14 h-14 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-white/90 bg-white shrink-0 mt-0.5 sm:mt-0 shadow-sm"
                         />
@@ -559,7 +559,7 @@ export default function ShopProfile() {
                       <div className="relative aspect-square bg-[#f0f0ee] overflow-hidden">
                         {item.image ? (
                           <img
-                            src={`https://lapaktani-backend.wasmer.app/storage/${item.image}`}
+                            src={`https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${item.image}`}
                             alt={item.name}
                             loading="lazy"
                             className="w-full h-full object-cover"
