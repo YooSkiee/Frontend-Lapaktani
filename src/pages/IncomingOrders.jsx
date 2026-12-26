@@ -1,40 +1,152 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import {
+  ArrowLeft,
+  ChevronDown,
+  MessageCircle,
+  Search,
+  X,
+  Bell,
+  MapPin,
+  Truck,
+  Camera,
+  AlertTriangle,
+  ExternalLink,
+  Loader2,
+  ClipboardList,
+  BarChart3,
+  Package,
+  Clock,
+  Banknote,
+  CheckCircle2,
+  XCircle,
+  RefreshCw,
+  ImageOff,
+} from "lucide-react";
 import NotificationBell from "../components/NotificationBell";
 import MobileBottomNav from "../components/MobileBottomNav";
 
+const API_BASE = "https://lapaktani-backend.wasmer.app/api";
+const STORAGE_URL =
+  "https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani";
 const ACTIVE_COURIER_HOST =
   "https://bell-worldwide-referral-informational.trycloudflare.com";
+
+function formatRupiah(value) {
+  return `Rp ${Number(value || 0).toLocaleString("id-ID")}`;
+}
+
+function formatDateTime(value, monthStyle = "short") {
+  if (!value) return "-";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "-";
+  return d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: monthStyle,
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getStatusBadge(order, isRefunded = false) {
+  if (isRefunded) {
+    return {
+      label: "Direfund",
+      className: "bg-red-50 text-red-700 border-red-200",
+      Icon: XCircle,
+    };
+  }
+  const s = String(order?.status || "").toLowerCase().trim();
+  switch (s) {
+    case "pending":
+      return {
+        label:
+          order?.payment_method === "tunai"
+            ? "Belum Bayar (COD)"
+            : "Belum Bayar",
+        className: "bg-amber-50 text-amber-700 border-amber-200",
+        Icon: Clock,
+      };
+    case "dibayar":
+      return {
+        label: "Perlu Dikirim",
+        className: "bg-sky-50 text-sky-700 border-sky-200",
+        Icon: Banknote,
+      };
+    case "dikirim":
+      return {
+        label: "Sedang Dikirim",
+        className: "bg-indigo-50 text-indigo-700 border-indigo-200",
+        Icon: Truck,
+      };
+    case "selesai":
+      return {
+        label: "Selesai",
+        className: "bg-[#eef6f1] text-[#2e7d4f] border-[#cde3d5]",
+        Icon: CheckCircle2,
+      };
+    case "dibatalkan":
+    case "batal":
+    case "cancelled":
+    case "canceled":
+    case "ditolak":
+      return {
+        label: "Dibatalkan",
+        className: "bg-red-50 text-red-600 border-red-200",
+        Icon: XCircle,
+      };
+    default:
+      return {
+        label: order?.status ? String(order.status) : "Proses",
+        className: "bg-[#f5f5f5] text-[#555] border-[#e0e0e0]",
+        Icon: Package,
+      };
+  }
+}
 
 export default function IncomingOrders() {
   const [orders, setOrders] = useState([]);
   const [couriers, setCouriers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshingCouriers, setRefreshingCouriers] = useState(false);
   const [showNotification, setShowNotification] = useState(false);
 
   const [activeTab, setActiveTab] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
 
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
+  const [confirmStatusModal, setConfirmStatusModal] = useState(null);
   const [assignModalOrder, setAssignModalOrder] = useState(null);
   const [selectedCourierId, setSelectedCourierId] = useState("");
   const [assigningCourier, setAssigningCourier] = useState(false);
 
-  // Track URL foto kurir yang gagal muat agar fallback ke inisial tanpa loop request
+  // Track URL foto yang gagal muat agar fallback rapi tanpa loop request
   const [failedCourierAvatars, setFailedCourierAvatars] = useState({});
+  const [failedProofUrls, setFailedProofUrls] = useState({});
 
-  // Modal pratinjau foto bukti pengantaran kurir
+  // Modal pratinjau foto (bukti pengantaran kurir & bukti komplain pembeli)
   const [proofModal, setProofModal] = useState(null);
+
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef(null);
 
   const [toast, setToast] = useState({ show: false, message: "", type: "" });
   const toastTimer = useRef(null);
+  const notifTimer = useRef(null);
 
   const token = localStorage.getItem("token");
-  const [currentUser, setCurrentUser] = useState(() =>
-    JSON.parse(localStorage.getItem("user"))
-  );
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
+  });
   const [shopInfo, setShopInfo] = useState(null);
 
+  const isMountedRef = useRef(true);
   const prevOrderCount = useRef(0);
   const isFirstLoad = useRef(true);
   const ordersRef = useRef([]);
@@ -61,15 +173,68 @@ export default function IncomingOrders() {
     currentUserRef.current = currentUser;
   }, [currentUser]);
 
-  const showToast = (message, type) => {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      if (notifTimer.current) clearTimeout(notifTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === "Escape") setIsMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [isMenuOpen]);
+
+  useEffect(() => {
+    if (!proofModal && !assignModalOrder && !confirmStatusModal) return;
+    const handleEsc = (e) => {
+      if (e.key !== "Escape") return;
+      if (proofModal) {
+        setProofModal(null);
+      } else if (confirmStatusModal && updatingStatusId === null) {
+        setConfirmStatusModal(null);
+      } else if (assignModalOrder && !assigningCourier) {
+        closeAssignCourierModal();
+      }
+    };
+    document.addEventListener("keydown", handleEsc);
+    return () => document.removeEventListener("keydown", handleEsc);
+  }, [
+    proofModal,
+    assignModalOrder,
+    confirmStatusModal,
+    assigningCourier,
+    updatingStatusId,
+  ]);
+
+  const showToast = (message, type = "success") => {
+    if (!isMountedRef.current) return;
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast({ show: true, message, type });
     toastTimer.current = setTimeout(() => {
-      setToast((prev) => ({ ...prev, show: false }));
+      if (isMountedRef.current) {
+        setToast((prev) => ({ ...prev, show: false }));
+      }
     }, 3500);
   };
 
   const handleLogout = () => {
+    setIsMenuOpen(false);
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     navigate("/login");
@@ -124,10 +289,7 @@ export default function IncomingOrders() {
       return `${ACTIVE_COURIER_HOST}/api/delivery-proofs/${fileName}`;
     }
 
-    return `https://jmghqreetbpxojsbbceu.supabase.co/storage/v1/object/public/lapaktani/${clean.replace(
-      /^storage\//i,
-      ""
-    )}`;
+    return `${STORAGE_URL}/${clean.replace(/^storage\//i, "")}`;
   };
 
   // Ambil URL foto kurir dari field API (`avatar` atau alias lain) dan arahkan ke host aktif
@@ -236,19 +398,16 @@ export default function IncomingOrders() {
     const reqId = ++courierReqSeq.current;
     try {
       const query = targetOrderId ? `?order_id=${targetOrderId}` : "";
-      const res = await fetch(
-        `https://lapaktani-backend.wasmer.app/api/couriers${query}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-        }
-      );
-      const data = await res.json();
+      const res = await fetch(`${API_BASE}/couriers${query}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      });
+      const data = await res.json().catch(() => ({}));
 
-      // Abaikan response lama jika ada request lebih baru
-      if (reqId !== courierReqSeq.current) return;
+      // Abaikan response lama jika ada request lebih baru atau sudah unmount
+      if (!isMountedRef.current || reqId !== courierReqSeq.current) return;
 
       if (data.success && Array.isArray(data.data)) {
         const list = data.data;
@@ -263,8 +422,7 @@ export default function IncomingOrders() {
           );
         } else if (selectedCourierIdRef.current) {
           const currentIdx = list.findIndex(
-            (c, idx) =>
-              getCourierKey(c, idx) === selectedCourierIdRef.current
+            (c, idx) => getCourierKey(c, idx) === selectedCourierIdRef.current
           );
           if (
             currentIdx === -1 ||
@@ -281,28 +439,29 @@ export default function IncomingOrders() {
 
   const fetchOrders = async (isSilentRefresh = false) => {
     try {
-      const response = await fetch(
-        "https://lapaktani-backend.wasmer.app/api/farmer/orders",
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-        }
-      );
-      const result = await response.json();
+      const response = await fetch(`${API_BASE}/farmer/orders`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!isMountedRef.current) return;
 
       if (result.success && Array.isArray(result.data)) {
         const activeUserId = currentUserRef.current?.id;
         const processedOrders = result.data
           .map((order) => {
-            const myItems = order.items.filter(
+            const safeItems = Array.isArray(order.items) ? order.items : [];
+            const myItems = safeItems.filter(
               (item) =>
                 activeUserId != null &&
                 String(item.product?.farmer_id) === String(activeUserId)
             );
             const myTotal = myItems.reduce(
-              (sum, item) => sum + Number(item.price) * item.quantity,
+              (sum, item) =>
+                sum + Number(item.price || 0) * Number(item.quantity || 0),
               0
             );
 
@@ -314,73 +473,85 @@ export default function IncomingOrders() {
           })
           .filter((order) => order.items.length > 0);
 
-        if (
-          !isFirstLoad.current &&
-          processedOrders.length > prevOrderCount.current
-        ) {
-          try {
-            const audio = new Audio(
-              "https://actions.google.com/sounds/v1/alarms/ding_dong.ogg"
-            );
-            audio.play().catch(() => {});
-          } catch (e) {}
+        if (activeUserId != null) {
+          if (
+            !isFirstLoad.current &&
+            processedOrders.length > prevOrderCount.current
+          ) {
+            try {
+              const audio = new Audio(
+                "https://actions.google.com/sounds/v1/alarms/ding_dong.ogg"
+              );
+              audio.play().catch(() => {});
+            } catch {
+              // Browser bisa memblokir autoplay audio tanpa interaksi pengguna
+            }
 
-          setShowNotification(true);
-          setTimeout(() => setShowNotification(false), 6000);
+            setShowNotification(true);
+            if (notifTimer.current) clearTimeout(notifTimer.current);
+            notifTimer.current = setTimeout(() => {
+              if (isMountedRef.current) setShowNotification(false);
+            }, 6000);
+          }
+
+          prevOrderCount.current = processedOrders.length;
+          isFirstLoad.current = false;
         }
 
         ordersRef.current = processedOrders;
         setOrders(processedOrders);
-        prevOrderCount.current = processedOrders.length;
-        isFirstLoad.current = false;
       }
     } catch (err) {
       console.error("Gagal mengambil pesanan:", err);
-      if (!isSilentRefresh) showToast("Gagal memuat daftar pesanan", "error");
+      if (!isSilentRefresh) showToast("Gagal memuat daftar pesanan.", "error");
     } finally {
-      if (!isSilentRefresh) setLoading(false);
+      if (isMountedRef.current && !isSilentRefresh) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (token) {
-      fetch("https://lapaktani-backend.wasmer.app/api/user", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-        },
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((userData) => {
-          if (!userData) return;
-          const u = userData.data || userData;
-          const prevUserId = currentUserRef.current?.id;
-          currentUserRef.current = u;
-          setCurrentUser(u);
-          localStorage.setItem("user", JSON.stringify(u));
-          if (prevUserId == null && u?.id != null) {
-            fetchOrders(true);
-          }
-        })
-        .catch(() => {});
-
-      fetch("https://lapaktani-backend.wasmer.app/api/my-shop", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-        },
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((result) => {
-          if (result?.success && result.data) {
-            setShopInfo(result.data);
-          }
-        })
-        .catch(() => {});
-
-      fetchCouriers();
+    if (!token) {
+      navigate("/login");
+      return;
     }
 
+    fetch(`${API_BASE}/user`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((userData) => {
+        if (!userData || !isMountedRef.current) return;
+        const u = userData.data || userData;
+        const prevUserId = currentUserRef.current?.id;
+        currentUserRef.current = u;
+        setCurrentUser(u);
+        localStorage.setItem("user", JSON.stringify(u));
+        if (prevUserId == null && u?.id != null) {
+          fetchOrders(true);
+        }
+      })
+      .catch(() => {});
+
+    fetch(`${API_BASE}/my-shop`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((result) => {
+        if (isMountedRef.current && result?.success && result.data) {
+          setShopInfo(result.data);
+        }
+      })
+      .catch(() => {});
+
+    fetchCouriers();
     fetchOrders();
 
     const interval = setInterval(() => {
@@ -391,7 +562,20 @@ export default function IncomingOrders() {
     }, 10000);
 
     return () => clearInterval(interval);
-  }, [token]);
+  }, [token, navigate]);
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([fetchOrders(true), fetchCouriers(false)]);
+    if (isMountedRef.current) setRefreshing(false);
+  };
+
+  const handleRefreshCouriersModal = async () => {
+    if (!assignModalOrder) return;
+    setRefreshingCouriers(true);
+    await fetchCouriers(false, assignModalOrder.id);
+    if (isMountedRef.current) setRefreshingCouriers(false);
+  };
 
   const openAssignCourierModal = async (order) => {
     assignModalOrderRef.current = order;
@@ -456,7 +640,7 @@ export default function IncomingOrders() {
     setAssigningCourier(true);
     try {
       const response = await fetch(
-        `https://lapaktani-backend.wasmer.app/api/orders/${assignModalOrder.id}/assign-courier`,
+        `${API_BASE}/orders/${assignModalOrder.id}/assign-courier`,
         {
           method: "PUT",
           headers: {
@@ -473,10 +657,10 @@ export default function IncomingOrders() {
         }
       );
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (response.ok && data.success) {
         showToast(
-          data.message || "Pesanan berhasil diteruskan ke aplikasi Kurir!",
+          data.message || "Pesanan berhasil diteruskan ke aplikasi Kurir.",
           "success"
         );
         closeAssignCourierModal();
@@ -486,85 +670,71 @@ export default function IncomingOrders() {
         showToast(data.message || "Gagal menugaskan kurir.", "error");
         fetchCouriers(true, assignModalOrder.id);
       }
-    } catch (err) {
+    } catch {
       showToast("Terjadi kesalahan jaringan saat menghubungi kurir.", "error");
     } finally {
-      setAssigningCourier(false);
+      if (isMountedRef.current) setAssigningCourier(false);
     }
   };
 
-  const handleUpdateStatus = async (id, newStatus) => {
-    if (
-      !window.confirm(
-        `Yakin ingin mengubah status pesanan ini menjadi "${newStatus.toUpperCase()}"?`
-      )
-    )
-      return;
+  const openConfirmStatusModal = (order, newStatus) => {
+    setConfirmStatusModal({ order, newStatus });
+  };
+
+  const handleConfirmUpdateStatus = async () => {
+    if (!confirmStatusModal) return;
+    const { order, newStatus } = confirmStatusModal;
+    const id = order.id;
 
     setUpdatingStatusId(id);
     try {
-      const response = await fetch(
-        `https://lapaktani-backend.wasmer.app/api/orders/${id}/status`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-          body: JSON.stringify({ status: newStatus }),
-        }
-      );
+      const response = await fetch(`${API_BASE}/orders/${id}/status`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (response.ok && data.success) {
         setOrders((prev) =>
           prev.map((o) => (o.id === id ? { ...o, status: newStatus } : o))
         );
-        showToast("Status pesanan berhasil diperbarui!", "success");
+        setConfirmStatusModal(null);
+        showToast("Status pesanan berhasil diperbarui.", "success");
         await fetchOrders(true);
         await fetchCouriers(false);
       } else {
-        showToast("Gagal update status: " + data.message, "error");
+        showToast(
+          "Gagal update status: " + (data.message || "Terjadi kesalahan."),
+          "error"
+        );
       }
-    } catch (err) {
+    } catch {
       showToast("Terjadi kesalahan jaringan.", "error");
     } finally {
-      setUpdatingStatusId(null);
+      if (isMountedRef.current) setUpdatingStatusId(null);
     }
   };
 
   const isRefundedOrder = (order) =>
     order.dispute?.status === "resolved_refund" || order.status === "refunded";
 
-  const getStatusBadge = (status, isRefunded = false) => {
-    if (isRefunded) {
-      return "bg-red-50 text-red-700 border-red-200";
-    }
-    switch (status) {
-      case "pending":
-        return "bg-amber-50 text-amber-700 border-amber-200";
-      case "dibayar":
-        return "bg-blue-50 text-blue-700 border-blue-200";
-      case "dikirim":
-        return "bg-purple-50 text-purple-700 border-purple-200";
-      default:
-        return "bg-emerald-50 text-emerald-700 border-emerald-200";
-    }
-  };
-
   const getDisputeBadge = (dispute) => {
     if (!dispute) return null;
     if (dispute.status === "open") {
       return {
         label: "Dikomplain Pembeli",
-        className: "bg-amber-50 text-amber-800 border-amber-300",
+        className: "bg-[#fffbeb] text-[#92400e] border-[#fde68a]",
       };
     }
     if (dispute.status === "resolved_seller") {
       return {
         label: "Sengketa Selesai • Dana Diteruskan",
-        className: "bg-[#e6f2ea] text-[#1f5c39] border-[#bfe0cc]",
+        className: "bg-[#eef6f1] text-[#1f5c39] border-[#cde3d5]",
       };
     }
     return {
@@ -585,7 +755,7 @@ export default function IncomingOrders() {
 
     const inv = `INV-KK-${String(order.id).padStart(4, "0")}`.toLowerCase();
     const buyer = (order.user?.name || "").toLowerCase();
-    const itemNames = order.items
+    const itemNames = (order.items || [])
       .map((i) => i.product?.name || "")
       .join(" ")
       .toLowerCase();
@@ -620,26 +790,60 @@ export default function IncomingOrders() {
   const displayShopName =
     shopInfo?.shop_name || currentUser?.name || "Toko Bunga";
 
-  const topLink = "hover:opacity-75 transition-opacity";
+  const openDeliveryProofModal = (order, invoiceCode, proofInfo) => {
+    setProofModal({
+      title: `Bukti Pengantaran Kurir — ${invoiceCode}`,
+      subtitle: order.courier?.name
+        ? `Diantar oleh: ${order.courier.name}`
+        : "",
+      photoUrl: proofInfo.photoUrl,
+      noteLabel: "Catatan Kurir:",
+      note: proofInfo.note || "",
+      metaText: proofInfo.receivedAt
+        ? `Waktu diterima: ${formatDateTime(proofInfo.receivedAt, "long")}`
+        : "",
+    });
+  };
+
+  const openDisputeEvidenceModal = (order, invoiceCode) => {
+    setProofModal({
+      title: `Bukti Komplain Pembeli — ${invoiceCode}`,
+      subtitle: order.dispute?.reason ? `Alasan: ${order.dispute.reason}` : "",
+      photoUrl: resolveStorageUrl(order.dispute?.evidence_image),
+      noteLabel: "Keterangan Pembeli:",
+      note: order.dispute?.description || "",
+      metaText: "",
+    });
+  };
+
+  const markProofFailed = (url) => {
+    if (!url) return;
+    setFailedProofUrls((prev) => ({ ...prev, [url]: true }));
+  };
+
+  const topLink = "hover:opacity-80 transition-opacity whitespace-nowrap";
   const sideLink =
-    "block px-3 py-2 rounded-[3px] text-[13px] text-[#555] hover:bg-[#f5f5f5] hover:text-[#2e7d4f] transition-colors";
+    "flex items-center gap-2.5 px-3 py-2 rounded-[4px] text-[13px] text-[#555] hover:bg-[#f5f5f5] hover:text-[#2e7d4f] transition-colors";
+  const card = "bg-white rounded-[4px] border border-[#e8e8e8]";
   const actionBtn =
-    "w-full sm:w-auto px-4 py-2 bg-[#2e7d4f] hover:bg-[#276b43] disabled:bg-[#b8d9c7] text-white text-[13px] font-medium rounded-[3px] transition-colors";
+    "w-full sm:w-auto px-4 h-9 bg-[#2e7d4f] hover:bg-[#24663f] disabled:bg-[#cfcfcf] disabled:cursor-not-allowed text-white text-[13px] font-semibold rounded-[4px] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap";
   const secondaryBtn =
-    "w-full sm:w-auto px-3.5 py-2 border border-[#2e7d4f] text-[#2e7d4f] hover:bg-[#e6f2ea] disabled:opacity-50 text-[13px] font-medium rounded-[3px] transition-colors";
+    "w-full sm:w-auto px-3.5 h-9 border border-[#2e7d4f] bg-[#eef6f1]/60 text-[#2e7d4f] hover:bg-[#e1efe6] disabled:opacity-50 text-[13px] font-medium rounded-[4px] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap";
+  const btnOutline =
+    "px-4 h-9 bg-white border border-[#d4d4d4] hover:border-[#2e7d4f] text-[#444] hover:text-[#2e7d4f] text-[13px] font-medium rounded-[4px] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f5f5f5] text-[#222] relative pb-14 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-[#f5f5f5] text-[#222] relative pb-20 md:pb-0">
       {/* TOAST */}
       <div
-        className={`fixed top-16 md:top-20 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-md md:w-auto transition-all duration-300 ${
+        className={`fixed top-16 md:top-20 left-1/2 -translate-x-1/2 z-[70] w-[90%] max-w-md md:w-auto transition-all duration-300 ${
           toast.show
             ? "translate-y-0 opacity-100"
             : "-translate-y-6 opacity-0 pointer-events-none"
         }`}
       >
         <div
-          className={`px-5 py-2.5 rounded-[3px] shadow-lg text-[13px] text-center text-white ${
+          className={`px-4 py-2.5 rounded-[4px] shadow-md text-[13px] text-center text-white ${
             toast.type === "success" ? "bg-[#222]" : "bg-red-600"
           }`}
         >
@@ -647,78 +851,163 @@ export default function IncomingOrders() {
         </div>
       </div>
 
-      {/* MODAL PRATINJAU FOTO BUKTI PENGANTARAN KURIR */}
+      {/* MODAL KONFIRMASI PERUBAHAN STATUS (menggantikan window.confirm) */}
+      {confirmStatusModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() =>
+            updatingStatusId === null && setConfirmStatusModal(null)
+          }
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full max-w-sm rounded-[4px] overflow-hidden shadow-lg"
+          >
+            <div className="px-5 py-3.5 bg-[#2e7d4f] text-white flex items-center justify-between gap-3">
+              <h3 className="text-[15px] font-semibold">
+                {confirmStatusModal.newStatus === "dibayar"
+                  ? "Konfirmasi Pembayaran"
+                  : "Selesaikan Pesanan"}
+              </h3>
+              <button
+                type="button"
+                disabled={updatingStatusId !== null}
+                onClick={() => setConfirmStatusModal(null)}
+                aria-label="Tutup"
+                className="w-7 h-7 rounded-[4px] hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-[13px]">
+              <p className="text-[#444] leading-relaxed">
+                Ubah status pesanan{" "}
+                <span className="font-mono font-semibold text-[#1f1f1f] tabular-nums">
+                  INV-KK-{String(confirmStatusModal.order.id).padStart(4, "0")}
+                </span>{" "}
+                menjadi{" "}
+                <strong className="text-[#1f1f1f]">
+                  {confirmStatusModal.newStatus === "dibayar"
+                    ? "Dibayar (Perlu Dikirim)"
+                    : "Selesai"}
+                </strong>
+                ?
+              </p>
+
+              <div className="bg-[#f4faf6] border border-[#cde3d5] rounded-[4px] p-3 text-[12px] text-[#1f5c39] leading-relaxed">
+                {confirmStatusModal.newStatus === "dibayar"
+                  ? "Setelah dikonfirmasi, kamu bisa langsung memilih kurir KebunKita untuk menjemput pesanan."
+                  : "Pastikan pesanan sudah benar-benar sampai di tangan pembeli sebelum menutup transaksi."}
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 bg-[#fafafa] border-t border-[#efefef] flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={updatingStatusId !== null}
+                onClick={() => setConfirmStatusModal(null)}
+                className={btnOutline}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={updatingStatusId !== null}
+                onClick={handleConfirmUpdateStatus}
+                className="px-4 h-9 bg-[#2e7d4f] hover:bg-[#24663f] disabled:bg-[#cfcfcf] disabled:cursor-not-allowed text-white text-[13px] font-semibold rounded-[4px] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                {updatingStatusId === confirmStatusModal.order.id ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Memproses...</span>
+                  </>
+                ) : confirmStatusModal.newStatus === "dibayar" ? (
+                  "Ya, Konfirmasi"
+                ) : (
+                  "Ya, Selesaikan"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PRATINJAU FOTO (Bukti Pengantaran / Bukti Komplain) */}
       {proofModal && (
         <div
           className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
           onClick={() => setProofModal(null)}
         >
           <div
-            className="bg-white w-full max-w-lg rounded-[4px] border border-[#e5e5e5] shadow-2xl overflow-hidden"
+            className="bg-white w-full max-w-lg rounded-[4px] shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 border-b border-[#efefef] flex items-center justify-between">
-              <div>
-                <h3 className="text-[15px] font-semibold text-[#222]">
-                  Bukti Pengantaran Kurir — {proofModal.invoiceCode}
+            <div className="px-5 py-3.5 bg-[#2e7d4f] text-white flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-[15px] font-semibold truncate">
+                  {proofModal.title}
                 </h3>
-                {proofModal.courierName && (
-                  <p className="text-[12px] text-[#666] mt-0.5">
-                    Diantar oleh: {proofModal.courierName}
+                {proofModal.subtitle && (
+                  <p className="text-[12px] text-white/80 mt-0.5 truncate">
+                    {proofModal.subtitle}
                   </p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => setProofModal(null)}
-                className="text-[#888] hover:text-[#222] text-xl leading-none px-2 py-1"
+                aria-label="Tutup"
+                className="w-7 h-7 rounded-[4px] hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors"
               >
-                ×
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-4 bg-[#fafafa] flex items-center justify-center">
-              <img
-                src={proofModal.photoUrl}
-                alt={`Bukti pengantaran ${proofModal.invoiceCode}`}
-                className="max-h-[65vh] w-auto rounded-[3px] border border-[#e5e5e5] object-contain bg-white"
-              />
+            <div className="p-4 bg-[#f8f8f8] flex items-center justify-center min-h-[180px]">
+              {failedProofUrls[proofModal.photoUrl] ? (
+                <div className="flex flex-col items-center gap-2 text-[#888] py-8">
+                  <ImageOff className="w-8 h-8" strokeWidth={1.5} />
+                  <span className="text-[12.5px]">Foto bukti gagal dimuat</span>
+                </div>
+              ) : (
+                <img
+                  src={proofModal.photoUrl}
+                  alt={proofModal.title}
+                  onError={() => markProofFailed(proofModal.photoUrl)}
+                  className="max-h-[62vh] w-auto rounded-[4px] border border-[#e5e5e5] object-contain bg-white"
+                />
+              )}
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#efefef] space-y-2">
+            <div className="px-5 py-3.5 border-t border-[#efefef] space-y-2.5">
               {proofModal.note && (
-                <div className="text-[12.5px] text-[#333] bg-[#f2f8f4] border border-[#cfe5d8] rounded-[3px] px-3 py-2">
-                  <span className="font-medium text-[#1b4d30]">
-                    Catatan Kurir:
+                <div className="text-[12.5px] text-[#333] bg-[#f4faf6] border border-[#cde3d5] rounded-[4px] px-3 py-2">
+                  <span className="font-semibold text-[#1f5c39]">
+                    {proofModal.noteLabel}
                   </span>{" "}
                   "{proofModal.note}"
                 </div>
               )}
-              {proofModal.receivedAt && (
-                <div className="text-[12px] text-[#777]">
-                  Waktu diterima:{" "}
-                  {new Date(proofModal.receivedAt).toLocaleString("id-ID", {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+              {proofModal.metaText && (
+                <div className="text-[12px] text-[#757575]">
+                  {proofModal.metaText}
                 </div>
               )}
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex items-center justify-end gap-2 pt-0.5">
                 <a
                   href={proofModal.photoUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3.5 py-1.5 border border-[#2e7d4f] text-[#2e7d4f] hover:bg-[#e6f2ea] text-[12.5px] font-medium rounded-[3px]"
+                  className="px-3.5 h-9 border border-[#2e7d4f] text-[#2e7d4f] hover:bg-[#eef6f1] text-[12.5px] font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors"
                 >
-                  Buka di Tab Baru
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Buka di Tab Baru</span>
                 </a>
                 <button
                   type="button"
                   onClick={() => setProofModal(null)}
-                  className="px-4 py-1.5 bg-[#2e7d4f] hover:bg-[#276b43] text-white text-[12.5px] font-medium rounded-[3px]"
+                  className="px-4 h-9 bg-[#2e7d4f] hover:bg-[#24663f] text-white text-[12.5px] font-semibold rounded-[4px] transition-colors"
                 >
                   Tutup
                 </button>
@@ -730,55 +1019,82 @@ export default function IncomingOrders() {
 
       {/* MODAL PILIH KURIR KEBUNKITA */}
       {assignModalOrder && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-[4px] border border-[#e5e5e5] shadow-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#efefef] flex items-center justify-between">
-              <div>
-                <h3 className="text-[16px] font-semibold text-[#222]">
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => !assigningCourier && closeAssignCourierModal()}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full max-w-md rounded-[4px] shadow-xl overflow-hidden max-h-[90vh] flex flex-col"
+          >
+            <div className="px-5 py-3.5 bg-[#2e7d4f] text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <h3 className="text-[15px] font-semibold">
                   Pilih Kurir KebunKita
                 </h3>
-                <p className="text-[12px] text-[#777] mt-0.5">
-                  Invoice INV-KK-{String(assignModalOrder.id).padStart(4, "0")} •{" "}
+                <p className="text-[12px] text-white/80 mt-0.5 tabular-nums truncate">
+                  INV-KK-{String(assignModalOrder.id).padStart(4, "0")} •{" "}
                   {assignModalOrder.user?.name || "Pembeli"}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={closeAssignCourierModal}
-                className="text-[#888] hover:text-[#222] text-lg leading-none px-2 py-1"
+                disabled={assigningCourier}
+                aria-label="Tutup"
+                className="w-7 h-7 rounded-[4px] hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors"
               >
-                ×
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleAssignCourier} className="p-5 space-y-4">
-              <div className="bg-[#f7faf8] border border-[#dcebe2] rounded-[3px] p-3 text-[12px] space-y-1">
-                <div className="font-medium text-[#1f5c39]">
-                  Tujuan Pengantaran
+            <form
+              onSubmit={handleAssignCourier}
+              className="p-5 space-y-4 overflow-y-auto"
+            >
+              <div className="bg-[#f4faf6] border border-[#cde3d5] rounded-[4px] p-3 text-[12px] space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold text-[#1f5c39]">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span>Tujuan Pengantaran</span>
                 </div>
-                <p className="text-[#444] leading-relaxed">
+                <p className="pl-5 text-[#444] leading-relaxed">
                   {assignModalOrder.user?.address || "Alamat pembeli"}
                 </p>
-                <div className="text-[#666] pt-0.5">
+                <div className="pl-5 text-[#666] pt-0.5 tabular-nums">
                   Metode:{" "}
-                  <span className="font-medium text-[#222]">
+                  <span className="font-semibold text-[#222]">
                     {assignModalOrder.payment_method === "tunai"
-                      ? `COD (Tagih Rp ${Number(
+                      ? `COD (Tagih ${formatRupiah(
                           assignModalOrder.total_price
-                        ).toLocaleString("id-ID")})`
+                        )})`
                       : "Sudah Lunas (Non-Tunai)"}
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-[#333] mb-2">
-                  Mitra Kurir Tersedia ({availableCouriersCount} dari{" "}
-                  {couriers.length})
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label className="text-[13px] font-semibold text-[#222] tabular-nums">
+                    Mitra Kurir Tersedia ({availableCouriersCount} dari{" "}
+                    {couriers.length})
+                  </label>
+                  <button
+                    type="button"
+                    disabled={refreshingCouriers || assigningCourier}
+                    onClick={handleRefreshCouriersModal}
+                    className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#2e7d4f] hover:underline disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`w-3 h-3 ${
+                        refreshingCouriers ? "animate-spin" : ""
+                      }`}
+                    />
+                    <span>Muat ulang</span>
+                  </button>
+                </div>
 
                 {couriers.length === 0 ? (
-                  <div className="p-4 border border-dashed border-[#d9d9d9] rounded-[3px] text-center text-[12.5px] text-[#777]">
+                  <div className="p-4 border border-dashed border-[#d4d4d4] rounded-[4px] text-center text-[12.5px] text-[#757575]">
                     Belum ada mitra kurir terdaftar. Pastikan akun kurir sudah
                     mendaftar di aplikasi KebunKita Kurir.
                   </div>
@@ -799,12 +1115,12 @@ export default function IncomingOrders() {
                       return (
                         <label
                           key={courierKey}
-                          className={`flex items-center justify-between gap-3 p-3 rounded-[3px] border transition-colors ${
+                          className={`flex items-center justify-between gap-3 p-3 rounded-[4px] border transition-colors ${
                             !selectable
                               ? "border-[#ececec] bg-[#fafafa] opacity-60 cursor-not-allowed"
                               : isSelected
-                              ? "border-[#2e7d4f] ring-1 ring-[#2e7d4f] bg-[#f2f8f4] cursor-pointer"
-                              : "border-[#e5e5e5] hover:bg-[#fafafa] cursor-pointer"
+                              ? "border-[#2e7d4f] bg-[#f4faf6] cursor-pointer"
+                              : "border-[#e2e2e2] hover:border-[#2e7d4f]/60 hover:bg-[#fafafa] cursor-pointer"
                           }`}
                         >
                           <input
@@ -823,9 +1139,9 @@ export default function IncomingOrders() {
                             <div
                               className={`w-10 h-10 rounded-full text-white font-semibold text-[13px] flex items-center justify-center shrink-0 overflow-hidden ${
                                 hasValidAvatar
-                                  ? "bg-[#e6f2ea] border border-[#cde5d6]"
+                                  ? "bg-[#eef6f1] border border-[#cde3d5]"
                                   : busy
-                                  ? "bg-amber-600"
+                                  ? "bg-[#b45309]"
                                   : online
                                   ? "bg-[#2e7d4f]"
                                   : "bg-[#9ca3af]"
@@ -855,22 +1171,22 @@ export default function IncomingOrders() {
                                   {c.name}
                                 </span>
                                 {busy ? (
-                                  <span className="px-1.5 py-0.5 text-[10.5px] font-medium rounded-[2px] border bg-amber-50 text-amber-800 border-amber-300">
+                                  <span className="px-1.5 py-0.5 text-[10.5px] font-medium rounded-[2px] border bg-[#fffbeb] text-[#92400e] border-[#fde68a]">
                                     Sedang Bertugas
                                   </span>
                                 ) : (
                                   <span
                                     className={`px-1.5 py-0.5 text-[10.5px] font-medium rounded-[2px] border ${
                                       online
-                                        ? "bg-[#e6f2ea] text-[#2e7d4f] border-[#bfe0cc]"
-                                        : "bg-gray-100 text-gray-500 border-gray-200"
+                                        ? "bg-[#eef6f1] text-[#2e7d4f] border-[#cde3d5]"
+                                        : "bg-[#f5f5f5] text-[#757575] border-[#e0e0e0]"
                                     }`}
                                   >
                                     {online ? "Online" : "Offline"}
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[12px] text-[#666] truncate">
+                              <div className="text-[12px] text-[#666] truncate tabular-nums">
                                 {c.phone || c.email}
                               </div>
                             </div>
@@ -878,16 +1194,16 @@ export default function IncomingOrders() {
 
                           <span
                             aria-hidden="true"
-                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
                               !selectable
-                                ? "border-[#d4d4d4] bg-[#efefef]"
+                                ? "border-[#d6d6d6] bg-[#efefef]"
                                 : isSelected
-                                ? "border-[#2e7d4f] bg-white"
-                                : "border-[#b5b5b5] bg-white"
+                                ? "border-[#2e7d4f] bg-[#2e7d4f]"
+                                : "border-[#bfbfbf] bg-white"
                             }`}
                           >
                             {isSelected && (
-                              <span className="w-2 h-2 rounded-full bg-[#2e7d4f]" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-white" />
                             )}
                           </span>
                         </label>
@@ -897,14 +1213,14 @@ export default function IncomingOrders() {
                 )}
 
                 {couriers.length > 0 && availableCouriersCount === 0 && (
-                  <p className="text-[12px] text-amber-700 mt-2">
+                  <p className="text-[12px] text-[#b45309] mt-2">
                     Semua mitra kurir sedang bertugas atau Offline saat ini.
                     Tunggu kurir menyelesaikan pengantaran terlebih dahulu.
                   </p>
                 )}
 
                 {isSelectedCourierValid && selectedCourier && (
-                  <p className="text-[12px] text-[#1f5c39] bg-[#f2f8f4] border border-[#cfe5d8] rounded-[3px] px-3 py-1.5 mt-2">
+                  <p className="text-[12px] text-[#1f5c39] bg-[#f4faf6] border border-[#cde3d5] rounded-[4px] px-3 py-1.5 mt-2 tabular-nums">
                     Kurir dipilih:{" "}
                     <span className="font-semibold">
                       {selectedCourier.name}
@@ -914,11 +1230,12 @@ export default function IncomingOrders() {
                 )}
               </div>
 
-              <div className="pt-2 border-t border-[#efefef] flex items-center justify-end gap-2.5">
+              <div className="pt-3 border-t border-[#efefef] flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={closeAssignCourierModal}
-                  className="px-4 py-2 border border-[#d9d9d9] text-[#555] hover:bg-[#f5f5f5] text-[13px] rounded-[3px]"
+                  disabled={assigningCourier}
+                  className={btnOutline}
                 >
                   Batal
                 </button>
@@ -929,11 +1246,16 @@ export default function IncomingOrders() {
                     availableCouriersCount === 0 ||
                     !isSelectedCourierValid
                   }
-                  className="px-4 py-2 bg-[#2e7d4f] hover:bg-[#276b43] disabled:bg-[#b8d9c7] text-white text-[13px] font-medium rounded-[3px] transition-colors"
+                  className="px-4 h-9 bg-[#2e7d4f] hover:bg-[#24663f] disabled:bg-[#cfcfcf] disabled:cursor-not-allowed text-white text-[13px] font-semibold rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 >
-                  {assigningCourier
-                    ? "Mengirim ke Kurir..."
-                    : "Tugaskan & Kirim Kurir"}
+                  {assigningCourier ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Mengirim...</span>
+                    </>
+                  ) : (
+                    "Tugaskan & Kirim Kurir"
+                  )}
                 </button>
               </div>
             </form>
@@ -943,110 +1265,192 @@ export default function IncomingOrders() {
 
       {/* NOTIFIKASI PESANAN BARU */}
       <div
-        className={`fixed top-16 md:top-24 right-3 md:right-6 z-50 transition-all duration-500 ${
+        className={`fixed top-16 md:top-24 right-3 md:right-6 z-[65] transition-all duration-500 ${
           showNotification
             ? "translate-x-0 opacity-100"
             : "translate-x-32 opacity-0 pointer-events-none"
         }`}
       >
-        <div className="bg-white px-4 md:px-5 py-3 md:py-3.5 rounded-[3px] shadow-xl border-l-4 border-[#2e7d4f]">
-          <h4 className="font-semibold text-[14px] text-[#222]">
-            Pesanan baru masuk
-          </h4>
-          <p className="text-[12px] text-[#777] mt-0.5">
-            Segera cek daftar pesanan di bawah.
-          </p>
+        <div className="bg-white px-4 py-3 rounded-[4px] shadow-lg border border-[#e5e5e5] border-l-4 border-l-[#2e7d4f] flex items-start gap-2.5">
+          <Bell className="w-4 h-4 text-[#2e7d4f] mt-0.5 shrink-0" />
+          <div>
+            <h4 className="font-semibold text-[13.5px] text-[#222]">
+              Pesanan baru masuk
+            </h4>
+            <p className="text-[12px] text-[#757575] mt-0.5">
+              Segera cek daftar pesanan di bawah.
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* HEADER */}
+      {/* HEADER (seragam dengan OrderHistory.jsx & ManageProducts.jsx) */}
       <header className="sticky top-0 z-40 bg-[#2e7d4f] text-white">
-        <div className="md:hidden px-3 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="hidden md:block border-b border-white/10">
+          <div className="max-w-[1200px] mx-auto px-4 h-8 flex justify-between items-center text-[12px]">
+            <div className="flex items-center gap-4">
+              <Link to="/" className={topLink}>
+                Beranda Pembeli
+              </Link>
+              <Link to="/manage-products" className={topLink}>
+                Kelola Produk
+              </Link>
+              <Link to="/analytics" className={topLink}>
+                Statistik Toko
+              </Link>
+            </div>
+
+            <div className="flex items-center gap-5">
+              <Link to="/my-orders" className={topLink}>
+                Pesanan Saya
+              </Link>
+              <NotificationBell />
+              <Link to="/chat" className={topLink}>
+                Chat
+              </Link>
+
+              <div className="relative" ref={menuRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsMenuOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 hover:opacity-85 transition-opacity"
+                  aria-expanded={isMenuOpen}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white text-[#2e7d4f] text-[11px] font-bold flex items-center justify-center shrink-0">
+                    {currentUser?.name
+                      ? currentUser.name.charAt(0).toUpperCase()
+                      : "S"}
+                  </span>
+                  <span className="max-w-[150px] truncate">
+                    {currentUser?.name || "Akun Seller"}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+                </button>
+
+                {isMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-48 bg-white text-[#222] rounded-[4px] border border-[#e0e0e0] shadow-md py-1 text-[13px] z-50">
+                    <Link
+                      to="/profile"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                    >
+                      Profil Saya
+                    </Link>
+                    <Link
+                      to="/my-orders"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                    >
+                      Pesanan Saya
+                    </Link>
+                    <Link
+                      to="/chat"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                    >
+                      Chat
+                    </Link>
+
+                    <div className="my-1 border-t border-[#efefef]" />
+                    <Link
+                      to="/manage-products"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                    >
+                      Kelola Produk
+                    </Link>
+                    <Link
+                      to="/incoming-orders"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5] font-medium text-[#2e7d4f]"
+                    >
+                      Pesanan Masuk
+                    </Link>
+                    <Link
+                      to="/analytics"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                    >
+                      Statistik Toko
+                    </Link>
+
+                    {currentUser?.role === "admin" && (
+                      <>
+                        <div className="my-1 border-t border-[#efefef]" />
+                        <Link
+                          to="/admin"
+                          onClick={() => setIsMenuOpen(false)}
+                          className="block px-3.5 py-2 hover:bg-[#f5f5f5]"
+                        >
+                          Admin Centre
+                        </Link>
+                      </>
+                    )}
+
+                    <div className="my-1 border-t border-[#efefef]" />
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full text-left px-3.5 py-2 text-red-600 hover:bg-red-50"
+                    >
+                      Keluar
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="max-w-[1200px] mx-auto px-3 md:px-4 py-2.5 md:py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
             <Link
               to="/"
-              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-base shrink-0"
+              className="md:hidden w-8 h-8 rounded-[4px] hover:bg-white/10 flex items-center justify-center shrink-0"
               title="Kembali"
+              aria-label="Kembali"
             >
-              ←
+              <ArrowLeft className="w-5 h-5" />
             </Link>
-            <span className="text-[16px] font-semibold truncate">
-              Pesanan Masuk
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <NotificationBell />
-            <Link
-              to="/chat"
-              className="p-1.5 text-white hover:opacity-85 transition-opacity"
-              title="Chat"
-            >
-              <svg
-                className="w-6 h-6"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                />
-              </svg>
-            </Link>
-          </div>
-        </div>
-
-        <div className="hidden md:flex max-w-[1200px] mx-auto px-4 h-8 justify-between items-center text-[12px]">
-          <div className="flex items-center gap-4">
-            <Link to="/" className={topLink}>
-              Beranda Pembeli
-            </Link>
-            <Link to="/manage-products" className={topLink}>
-              Kelola Produk
-            </Link>
-            <Link to="/analytics" className={topLink}>
-              Statistik Toko
-            </Link>
-          </div>
-          <div className="flex items-center gap-4">
-            <Link to="/profile" className={topLink}>
-              {currentUser?.name || "Akun Seller"}
-            </Link>
-            <Link to="/chat" className={topLink}>
-              Chat
-            </Link>
-            <button onClick={handleLogout} className={topLink}>
-              Keluar
-            </button>
-          </div>
-        </div>
-
-        <div className="hidden md:flex max-w-[1200px] mx-auto px-4 py-3 items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="text-[28px] font-bold tracking-tight leading-none"
+              className="hidden md:inline-block text-[26px] font-bold tracking-tight leading-none text-white shrink-0"
             >
               KebunKita
             </Link>
-            <span className="h-6 w-px bg-white/30"></span>
-            <span className="text-[18px] text-white/90">Seller Centre</span>
+            <span className="hidden md:inline-block h-5 w-px bg-white/30" />
+            <span className="text-[15px] md:text-[16px] text-white md:text-white/90 truncate">
+              <span className="md:hidden">Pesanan Masuk</span>
+              <span className="hidden md:inline">Seller Centre</span>
+            </span>
           </div>
 
-          <Link
-            to="/"
-            className="text-[13px] border border-white/50 hover:bg-white/10 px-4 py-1.5 rounded-[3px] transition-colors"
-          >
-            Lihat Toko
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="md:hidden">
+              <NotificationBell />
+            </div>
+            <Link
+              to="/chat"
+              className="md:hidden p-1.5 text-white hover:opacity-80 transition-opacity"
+              title="Chat"
+              aria-label="Chat"
+            >
+              <MessageCircle className="w-5 h-5" strokeWidth={1.8} />
+            </Link>
+            <Link
+              to="/"
+              className="hidden md:inline-block text-[12.5px] font-medium border border-white/45 hover:bg-white/10 px-3.5 py-1.5 rounded-[4px] transition-colors"
+            >
+              Lihat Toko
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-3 md:px-4 pt-3 md:pt-4">
-        <nav className="lg:hidden bg-white rounded-[3px] border border-[#ececec] flex overflow-x-auto no-scrollbar px-1 mb-3">
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-2.5 md:px-4 pt-3 md:pt-4">
+        <nav
+          className={`lg:hidden ${card} flex overflow-x-auto no-scrollbar px-1 mb-3`}
+        >
           {[
             { to: "/manage-products", label: "Produk Saya" },
             { to: "/incoming-orders", label: "Pesanan Masuk" },
@@ -1068,21 +1472,21 @@ export default function IncomingOrders() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* SIDEBAR */}
-          <aside className="hidden lg:block lg:col-span-3 bg-white rounded-[3px] border border-[#ececec] p-4 space-y-4">
+          <aside className={`hidden lg:block lg:col-span-3 ${card} p-4 space-y-4`}>
             <div className="flex items-center gap-3 pb-4 border-b border-[#efefef]">
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={displayShopName}
-                  className="w-11 h-11 rounded-full object-cover border border-[#ececec] shrink-0"
+                  className="w-11 h-11 rounded-full object-cover border border-[#e5e5e5] shrink-0"
                 />
               ) : (
-                <div className="w-11 h-11 rounded-full bg-[#e6f2ea] text-[#2e7d4f] font-semibold text-[16px] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-[#eef6f1] border border-[#cde3d5] text-[#2e7d4f] font-bold text-[16px] flex items-center justify-center shrink-0">
                   {displayShopName.charAt(0).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0">
-                <div className="font-semibold text-[14px] truncate">
+                <div className="font-semibold text-[14px] text-[#222] truncate">
                   {displayShopName}
                 </div>
                 <div className="text-[12px] text-[#2e7d4f]">
@@ -1092,45 +1496,68 @@ export default function IncomingOrders() {
             </div>
 
             <div>
-              <div className="text-[12px] text-[#999] mb-1.5 px-3">
+              <div className="text-[11.5px] font-medium text-[#888] mb-1.5 px-3">
                 Pesanan & Performa
               </div>
               <div className="space-y-0.5">
                 <Link
                   to="/incoming-orders"
-                  className="px-3 py-2 rounded-[3px] bg-[#e6f2ea] text-[#2e7d4f] font-medium text-[13px] flex items-center justify-between"
+                  className="px-3 py-2 rounded-[4px] bg-[#eef6f1] text-[#2e7d4f] font-medium text-[13px] flex items-center justify-between gap-2"
                 >
-                  <span>Pesanan Masuk</span>
-                  <span className="text-[11px] bg-[#2e7d4f] text-white px-2 leading-5 rounded-full">
+                  <span className="inline-flex items-center gap-2.5">
+                    <ClipboardList className="w-4 h-4 shrink-0" />
+                    <span>Pesanan Masuk</span>
+                  </span>
+                  <span className="text-[11px] font-semibold bg-[#2e7d4f] text-white px-2 leading-5 rounded-full tabular-nums">
                     {orders.length}
                   </span>
                 </Link>
                 <Link to="/analytics" className={sideLink}>
-                  Data & Statistik Toko
+                  <BarChart3 className="w-4 h-4 shrink-0 text-[#757575]" />
+                  <span>Data & Statistik Toko</span>
                 </Link>
                 <Link to="/chat" className={sideLink}>
-                  Chat Pembeli
+                  <MessageCircle className="w-4 h-4 shrink-0 text-[#757575]" />
+                  <span>Chat Pembeli</span>
                 </Link>
               </div>
             </div>
 
             <div className="pt-3 border-t border-[#efefef]">
-              <div className="text-[12px] text-[#999] mb-1.5 px-3">Produk</div>
+              <div className="text-[11.5px] font-medium text-[#888] mb-1.5 px-3">
+                Produk
+              </div>
               <Link to="/manage-products" className={sideLink}>
-                Produk Saya & Tambah Baru
+                <Package className="w-4 h-4 shrink-0 text-[#757575]" />
+                <span>Produk Saya & Tambah Baru</span>
               </Link>
             </div>
           </aside>
 
           {/* KONTEN UTAMA */}
           <div className="lg:col-span-9 space-y-3">
-            <div className="bg-white rounded-[3px] border border-[#ececec] overflow-hidden">
-              <div className="hidden md:block px-5 py-4 border-b border-[#efefef]">
-                <h1 className="text-[18px] font-semibold">Pesanan Masuk</h1>
-                <p className="text-[12px] text-[#777] mt-0.5">
-                  Pantau pembayaran, tugaskan kurir KebunKita, serta cek bukti
-                  penerimaan pembeli
-                </p>
+            <div className={`${card} overflow-hidden`}>
+              <div className="hidden md:flex px-5 py-4 border-b border-[#efefef] items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-[17px] font-semibold text-[#1f1f1f]">
+                    Pesanan Masuk
+                  </h1>
+                  <p className="text-[12.5px] text-[#757575] mt-0.5">
+                    Pantau pembayaran, tugaskan kurir KebunKita, serta cek bukti
+                    penerimaan pembeli
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleManualRefresh}
+                  disabled={refreshing || loading}
+                  className="px-3 h-8 bg-white border border-[#d4d4d4] hover:border-[#2e7d4f] text-[#444] hover:text-[#2e7d4f] text-[12px] font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 shrink-0"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
+                  />
+                  <span>Muat Ulang</span>
+                </button>
               </div>
 
               <div className="flex border-b border-[#efefef] px-1 md:px-2 overflow-x-auto no-scrollbar">
@@ -1158,7 +1585,7 @@ export default function IncomingOrders() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-3 md:px-4 py-3 text-[13px] whitespace-nowrap border-b-2 transition-colors ${
+                    className={`px-3 md:px-4 py-3 text-[13px] whitespace-nowrap border-b-2 transition-colors tabular-nums ${
                       activeTab === tab.id
                         ? "border-[#2e7d4f] text-[#2e7d4f] font-semibold"
                         : "border-transparent text-[#555] hover:text-[#2e7d4f]"
@@ -1169,33 +1596,44 @@ export default function IncomingOrders() {
                 ))}
               </div>
 
-              <div className="p-3 md:p-4 bg-[#fafafa] flex flex-col sm:flex-row sm:items-center justify-between gap-2 md:gap-3">
+              <div className="p-3 md:p-4 bg-[#f8f8f8] flex flex-col sm:flex-row sm:items-center justify-between gap-2 md:gap-3">
                 <div className="relative w-full sm:w-80">
+                  <Search className="w-4 h-4 text-[#999] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Cari No. Invoice, pembeli, atau produk..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-white border border-[#d9d9d9] focus:border-[#2e7d4f] rounded-[3px] pl-9 pr-3 py-2 text-[13px] focus:outline-none"
+                    className="w-full bg-white border border-[#d4d4d4] focus:border-[#2e7d4f] rounded-[4px] pl-9 pr-8 py-2 text-[13px] focus:outline-none"
                   />
-                  <svg
-                    className="w-4 h-4 text-[#aaa] absolute left-3 top-2.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                    />
-                  </svg>
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      aria-label="Hapus pencarian"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#999] hover:text-[#333]"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
 
-                <span className="text-[12px] text-[#777] text-right sm:text-left">
-                  Menampilkan {filteredOrders.length} pesanan
-                </span>
+                <div className="flex items-center justify-between sm:justify-end gap-3">
+                  <span className="text-[12px] text-[#757575] tabular-nums">
+                    Menampilkan {filteredOrders.length} pesanan
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleManualRefresh}
+                    disabled={refreshing || loading}
+                    className="md:hidden px-2.5 h-7 bg-white border border-[#d4d4d4] text-[#444] text-[11.5px] font-medium rounded-[4px] inline-flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`}
+                    />
+                    <span>Refresh</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1204,21 +1642,27 @@ export default function IncomingOrders() {
                 {[1, 2].map((i) => (
                   <div
                     key={i}
-                    className="bg-white rounded-[3px] p-5 md:p-6 animate-pulse space-y-4"
+                    className={`${card} p-5 md:p-6 animate-pulse space-y-4`}
                   >
-                    <div className="h-5 bg-[#e9e9e9] rounded w-1/3"></div>
-                    <div className="h-24 bg-[#e9e9e9] rounded w-full"></div>
+                    <div className="h-5 bg-[#eaeaea] rounded w-1/3" />
+                    <div className="h-24 bg-[#eaeaea] rounded w-full" />
                   </div>
                 ))}
               </div>
             ) : filteredOrders.length === 0 ? (
-              <div className="bg-white py-14 md:py-16 px-4 text-center rounded-[3px] border border-[#ececec]">
-                <h3 className="text-[15px] font-semibold mb-1">
+              <div className={`${card} py-14 md:py-16 px-4 text-center`}>
+                <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-[#f5f5f5] border border-[#e8e8e8] flex items-center justify-center">
+                  <ClipboardList
+                    className="w-6 h-6 text-[#999]"
+                    strokeWidth={1.6}
+                  />
+                </div>
+                <h3 className="text-[15px] font-semibold text-[#1f1f1f] mb-1">
                   {orders.length === 0
                     ? "Belum ada pesanan masuk"
                     : "Tidak ada pesanan pada filter ini"}
                 </h3>
-                <p className="text-[#777] text-[13px] max-w-sm mx-auto">
+                <p className="text-[#757575] text-[13px] max-w-sm mx-auto">
                   {orders.length === 0
                     ? "Terus rawat koleksi bungamu, pesanan dari pembeli akan segera muncul di sini."
                     : "Coba pilih tab status lain atau hapus kata kunci pencarian."}
@@ -1230,11 +1674,16 @@ export default function IncomingOrders() {
                   const buyerUserId = order.user_id || order.user?.id;
                   const disputeBadge = getDisputeBadge(order.dispute);
                   const isRefunded = isRefundedOrder(order);
+                  const statusInfo = getStatusBadge(order, isRefunded);
+                  const StatusIcon = statusInfo.Icon;
                   const invoiceCode = `INV-KK-${String(order.id).padStart(
                     4,
                     "0"
                   )}`;
                   const proofInfo = getDeliveryProofInfo(order);
+                  const disputeEvidenceUrl = order.dispute?.evidence_image
+                    ? resolveStorageUrl(order.dispute.evidence_image)
+                    : "";
                   const assignedCourierAvatar = order.courier
                     ? getCourierAvatarUrl(order.courier)
                     : "";
@@ -1243,121 +1692,121 @@ export default function IncomingOrders() {
                     !failedCourierAvatars[assignedCourierAvatar];
 
                   return (
-                    <div
-                      key={order.id}
-                      className="bg-white rounded-[3px] border border-[#ececec] overflow-hidden"
-                    >
-                      <div className="bg-[#fafafa] px-3.5 md:px-5 py-3 border-b border-[#efefef] flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <div key={order.id} className={`${card} overflow-hidden`}>
+                      <div className="bg-[#f8f8f8] px-3.5 md:px-5 py-3 border-b border-[#efefef] flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                         <div className="flex items-center gap-2 md:gap-2.5 flex-wrap min-w-0">
-                          <div className="w-7 h-7 rounded-full bg-[#e6f2ea] text-[#2e7d4f] font-semibold text-[12px] flex items-center justify-center shrink-0">
+                          <div className="w-7 h-7 rounded-full bg-[#eef6f1] border border-[#cde3d5] text-[#2e7d4f] font-semibold text-[12px] flex items-center justify-center shrink-0">
                             {order.user?.name
                               ? order.user.name.charAt(0).toUpperCase()
                               : "P"}
                           </div>
-                          <span className="font-medium text-[13px] truncate">
+                          <span className="font-semibold text-[13px] text-[#222] truncate">
                             {order.user?.name || "Pembeli"}
                           </span>
 
                           {buyerUserId && (
                             <Link
                               to={`/chat/${buyerUserId}`}
-                              className="px-2.5 py-1 border border-[#2e7d4f] text-[#2e7d4f] hover:bg-[#e6f2ea] text-[12px] rounded-[3px] transition-colors"
+                              className="px-2.5 py-0.5 border border-[#cde3d5] bg-[#eef6f1] text-[#2e7d4f] hover:bg-[#e1efe6] text-[11.5px] font-medium rounded-[3px] inline-flex items-center gap-1 transition-colors"
                             >
-                              Chat Pembeli
+                              <MessageCircle className="w-3 h-3" />
+                              <span>Chat Pembeli</span>
                             </Link>
                           )}
 
-                          <span className="text-[12px] text-[#888] w-full sm:w-auto">
-                            {new Date(order.created_at).toLocaleDateString(
-                              "id-ID",
-                              {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              }
-                            )}
+                          <span className="text-[12px] text-[#757575] tabular-nums w-full sm:w-auto">
+                            {formatDateTime(order.created_at)}
                           </span>
                         </div>
 
                         <div className="flex items-center flex-wrap gap-2 ml-auto">
-                          <span className="text-[12px] text-[#555]">
+                          <span className="font-mono text-[12px] text-[#333] font-semibold tabular-nums">
                             {invoiceCode}
                           </span>
                           {disputeBadge && (
                             <span
-                              className={`px-2.5 leading-5 rounded-[2px] border text-[11.5px] font-medium ${disputeBadge.className}`}
+                              className={`px-2 py-0.5 rounded-[3px] border text-[11px] font-semibold ${disputeBadge.className}`}
                             >
                               {disputeBadge.label}
                             </span>
                           )}
                           <span
-                            className={`px-2.5 leading-5 rounded-[2px] border text-[12px] capitalize ${getStatusBadge(
-                              order.status,
-                              isRefunded
-                            )}`}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border text-[11px] font-semibold ${statusInfo.className}`}
                           >
-                            {isRefunded ? "Direfund" : order.status}
+                            <StatusIcon className="w-3 h-3" />
+                            <span>{statusInfo.label}</span>
                           </span>
                         </div>
                       </div>
 
                       <div className="p-3.5 md:p-5 grid grid-cols-1 lg:grid-cols-12 gap-3.5 md:gap-5">
                         <div className="lg:col-span-7 divide-y divide-[#f0f0f0]">
-                          {order.items.map((item) => (
+                          {(order.items || []).map((item) => (
                             <div
                               key={item.id}
                               className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
                             >
                               <div className="flex items-center gap-3 min-w-0">
-                                <img
-                                  src={resolveStorageUrl(item.product?.image)}
-                                  className="w-14 h-14 rounded-[3px] object-cover border border-[#ececec] shrink-0 bg-[#f0f0ee]"
-                                  alt={item.product?.name}
-                                />
-                                <div className="min-w-0">
-                                  <div className="text-[13px] truncate">
-                                    {item.product?.name}
+                                {item.product?.image ? (
+                                  <img
+                                    src={resolveStorageUrl(item.product.image)}
+                                    className="w-14 h-14 rounded-[4px] object-cover border border-[#e8e8e8] shrink-0 bg-[#f2f2f2]"
+                                    alt={item.product?.name || "Produk"}
+                                  />
+                                ) : (
+                                  <div className="w-14 h-14 rounded-[4px] border border-[#e8e8e8] shrink-0 bg-[#f2f2f2] flex items-center justify-center text-[#999]">
+                                    <Package
+                                      className="w-5 h-5"
+                                      strokeWidth={1.6}
+                                    />
                                   </div>
-                                  <div className="text-[12px] text-[#888] mt-0.5">
-                                    {item.quantity} x Rp{" "}
-                                    {Number(item.price).toLocaleString("id-ID")}
+                                )}
+                                <div className="min-w-0">
+                                  <div className="text-[13px] font-medium text-[#1f1f1f] truncate">
+                                    {item.product?.name || "Produk"}
+                                  </div>
+                                  <div className="text-[12px] text-[#757575] tabular-nums mt-0.5">
+                                    {item.quantity} × {formatRupiah(item.price)}
                                   </div>
                                 </div>
                               </div>
-                              <div className="text-[13px] shrink-0">
-                                Rp{" "}
-                                {(item.price * item.quantity).toLocaleString(
-                                  "id-ID"
+                              <div className="text-[13px] font-semibold text-[#1f1f1f] tabular-nums shrink-0 whitespace-nowrap">
+                                {formatRupiah(
+                                  Number(item.price || 0) *
+                                    Number(item.quantity || 0)
                                 )}
                               </div>
                             </div>
                           ))}
                         </div>
 
-                        <div className="lg:col-span-5 bg-[#fafafa] p-3 md:p-3.5 rounded-[3px] border border-[#efefef] text-[12px] space-y-1.5">
-                          <div className="flex items-center justify-between gap-2 font-medium text-[#444]">
-                            <span>Alamat Pengiriman</span>
-                            <span className="text-[#2e7d4f]">
-                              {order.user?.phone}
+                        <div className="lg:col-span-5 bg-[#f8f8f8] p-3 md:p-3.5 rounded-[4px] border border-[#efefef] text-[12px] space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 font-semibold text-[#333]">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-[#2e7d4f] shrink-0" />
+                              <span>Alamat Pengiriman</span>
                             </span>
+                            {order.user?.phone && (
+                              <span className="text-[#2e7d4f] font-medium tabular-nums">
+                                {order.user.phone}
+                              </span>
+                            )}
                           </div>
-                          <p className="text-[#666] leading-relaxed">
-                            {order.user?.address}
+                          <p className="text-[#555] leading-relaxed">
+                            {order.user?.address || "-"}
                           </p>
-                          <div className="pt-1 text-[#888]">
+                          <div className="pt-1 text-[#757575]">
                             Pembayaran:{" "}
-                            <span className="text-[#444]">
+                            <span className="text-[#222] font-medium">
                               {order.payment_method === "tunai"
                                 ? "Tunai (COD)"
-                                : order.payment_provider}
+                                : order.payment_provider || "Transfer"}
                             </span>
                           </div>
                           {order.courier && (
-                            <div className="pt-1.5 mt-1.5 border-t border-[#e8e8e8] flex items-center justify-between gap-2 text-[#1f5c39]">
+                            <div className="pt-2 mt-2 border-t border-[#e5e5e5] flex items-center justify-between gap-2 text-[#1f5c39]">
                               <div className="flex items-center gap-2 min-w-0">
-                                <div className="w-6 h-6 rounded-full bg-[#e6f2ea] border border-[#cde5d6] text-[#2e7d4f] text-[10.5px] font-semibold flex items-center justify-center shrink-0 overflow-hidden">
+                                <div className="w-6 h-6 rounded-full bg-[#eef6f1] border border-[#cde3d5] text-[#2e7d4f] text-[10.5px] font-semibold flex items-center justify-center shrink-0 overflow-hidden">
                                   {hasAssignedCourierAvatar ? (
                                     <img
                                       src={assignedCourierAvatar}
@@ -1381,7 +1830,7 @@ export default function IncomingOrders() {
                                 </span>
                               </div>
                               {order.courier.phone && (
-                                <span className="shrink-0">
+                                <span className="shrink-0 tabular-nums">
                                   {order.courier.phone}
                                 </span>
                               )}
@@ -1393,22 +1842,31 @@ export default function IncomingOrders() {
                       {/* PANEL INFO KOMPLAIN & KEPUTUSAN ADMIN */}
                       {order.dispute && (
                         <div
-                          className={`mx-3.5 md:mx-5 mb-3.5 md:mb-4 rounded-[3px] border p-3.5 md:p-4 flex flex-col sm:flex-row items-start justify-between gap-3.5 ${
+                          className={`mx-3.5 md:mx-5 mb-3.5 md:mb-4 rounded-[4px] border p-3.5 md:p-4 flex flex-col sm:flex-row items-start justify-between gap-3.5 ${
                             order.dispute.status === "open"
-                              ? "bg-amber-50/75 border-amber-200"
+                              ? "bg-[#fffbeb] border-[#fde68a]"
                               : order.dispute.status === "resolved_seller"
-                              ? "bg-[#f2f8f4] border-[#cfe5d8]"
+                              ? "bg-[#f4faf6] border-[#cde3d5]"
                               : "bg-red-50/75 border-red-200"
                           }`}
                         >
                           <div className="space-y-1.5 min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex items-start gap-1.5">
+                              <AlertTriangle
+                                className={`w-4 h-4 mt-0.5 shrink-0 ${
+                                  order.dispute.status === "open"
+                                    ? "text-[#b45309]"
+                                    : order.dispute.status === "resolved_seller"
+                                    ? "text-[#2e7d4f]"
+                                    : "text-red-600"
+                                }`}
+                              />
                               <span
                                 className={`text-[13px] font-semibold ${
                                   order.dispute.status === "open"
-                                    ? "text-amber-900"
+                                    ? "text-[#92400e]"
                                     : order.dispute.status === "resolved_seller"
-                                    ? "text-[#1b4d30]"
+                                    ? "text-[#1f5c39]"
                                     : "text-red-800"
                                 }`}
                               >
@@ -1422,7 +1880,7 @@ export default function IncomingOrders() {
                             </div>
 
                             <div className="text-[12.5px] text-[#333]">
-                              <span className="text-[#777]">
+                              <span className="text-[#757575]">
                                 Alasan Komplain:
                               </span>{" "}
                               <strong className="font-medium">
@@ -1437,7 +1895,7 @@ export default function IncomingOrders() {
                             )}
 
                             {order.dispute.admin_note && (
-                              <div className="mt-1.5 bg-white/85 border border-[#e5e5e5] rounded-[3px] px-3 py-2 text-[12px] text-[#222]">
+                              <div className="mt-1.5 bg-white/90 border border-[#e5e5e5] rounded-[4px] px-3 py-2 text-[12px] text-[#222]">
                                 <span className="font-semibold text-[#2e7d4f]">
                                   Catatan Admin:
                                 </span>{" "}
@@ -1445,48 +1903,57 @@ export default function IncomingOrders() {
                               </div>
                             )}
 
-                            {order.dispute.evidence_image && (
-                              <a
-                                href={resolveStorageUrl(
-                                  order.dispute.evidence_image
-                                )}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-block text-[12px] text-[#2e7d4f] hover:underline pt-0.5"
+                            {disputeEvidenceUrl && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openDisputeEvidenceModal(order, invoiceCode)
+                                }
+                                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#2e7d4f] hover:underline pt-0.5"
                               >
-                                Lihat foto bukti komplain pembeli
-                              </a>
+                                <Camera className="w-3.5 h-3.5" />
+                                <span>Lihat foto bukti komplain pembeli</span>
+                              </button>
                             )}
                           </div>
 
-                          {order.dispute.evidence_image && (
-                            <a
-                              href={resolveStorageUrl(
-                                order.dispute.evidence_image
-                              )}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="shrink-0"
+                          {disputeEvidenceUrl && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openDisputeEvidenceModal(order, invoiceCode)
+                              }
+                              className="shrink-0 cursor-zoom-in"
                               title="Klik untuk memperbesar foto bukti komplain"
                             >
-                              <img
-                                src={resolveStorageUrl(
-                                  order.dispute.evidence_image
-                                )}
-                                alt="Foto Bukti Komplain"
-                                className="w-16 h-16 md:w-20 md:h-20 rounded-[3px] object-cover border border-[#dcdcdc] hover:opacity-90 bg-white"
-                              />
-                            </a>
+                              {failedProofUrls[disputeEvidenceUrl] ? (
+                                <div className="w-16 h-16 md:w-20 md:h-20 rounded-[4px] border border-[#dcdcdc] bg-white flex items-center justify-center text-[#999]">
+                                  <ImageOff className="w-5 h-5" />
+                                </div>
+                              ) : (
+                                <img
+                                  src={disputeEvidenceUrl}
+                                  alt="Foto Bukti Komplain"
+                                  onError={() =>
+                                    markProofFailed(disputeEvidenceUrl)
+                                  }
+                                  className="w-16 h-16 md:w-20 md:h-20 rounded-[4px] object-cover border border-[#dcdcdc] hover:opacity-90 bg-white"
+                                />
+                              )}
+                            </button>
                           )}
                         </div>
                       )}
 
                       {/* BUKTI FOTO PENGANTARAN / PENERIMAAN BARANG DARI KURIR */}
                       {proofInfo.photoUrl && (
-                        <div className="mx-3.5 md:mx-5 mb-3.5 md:mb-4 bg-[#f2f8f4] border border-[#cfe5d8] rounded-[3px] p-3 md:p-3.5 flex items-center justify-between gap-3 md:gap-4">
+                        <div className="mx-3.5 md:mx-5 mb-3.5 md:mb-4 bg-[#f4faf6] border border-[#cde3d5] rounded-[4px] p-3 md:p-3.5 flex items-center justify-between gap-3 md:gap-4">
                           <div className="space-y-1 min-w-0">
-                            <div className="text-[13px] font-semibold text-[#1b4d30]">
-                              Bukti Pengantaran & Penerimaan Barang (Kurir)
+                            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#1f5c39]">
+                              <Camera className="w-4 h-4 shrink-0" />
+                              <span>
+                                Bukti Pengantaran & Penerimaan Barang (Kurir)
+                              </span>
                             </div>
                             {order.courier?.name && (
                               <div className="text-[12px] text-[#2e7d4f]">
@@ -1499,30 +1966,19 @@ export default function IncomingOrders() {
                               </p>
                             )}
                             {proofInfo.receivedAt && (
-                              <div className="text-[12px] text-[#777]">
+                              <div className="text-[12px] text-[#757575]">
                                 Diterima pada{" "}
-                                {new Date(proofInfo.receivedAt).toLocaleString(
-                                  "id-ID",
-                                  {
-                                    day: "numeric",
-                                    month: "long",
-                                    year: "numeric",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  }
-                                )}
+                                {formatDateTime(proofInfo.receivedAt, "long")}
                               </div>
                             )}
                             <button
                               type="button"
                               onClick={() =>
-                                setProofModal({
+                                openDeliveryProofModal(
+                                  order,
                                   invoiceCode,
-                                  photoUrl: proofInfo.photoUrl,
-                                  note: proofInfo.note,
-                                  receivedAt: proofInfo.receivedAt,
-                                  courierName: order.courier?.name || "",
-                                })
+                                  proofInfo
+                                )
                               }
                               className="inline-block text-[12px] font-medium text-[#2e7d4f] hover:underline pt-0.5"
                             >
@@ -1533,28 +1989,35 @@ export default function IncomingOrders() {
                           <button
                             type="button"
                             onClick={() =>
-                              setProofModal({
+                              openDeliveryProofModal(
+                                order,
                                 invoiceCode,
-                                photoUrl: proofInfo.photoUrl,
-                                note: proofInfo.note,
-                                receivedAt: proofInfo.receivedAt,
-                                courierName: order.courier?.name || "",
-                              })
+                                proofInfo
+                              )
                             }
-                            className="shrink-0 focus:outline-none"
+                            className="shrink-0 cursor-zoom-in focus:outline-none"
                             title="Klik untuk memperbesar foto bukti pengantaran"
                           >
-                            <img
-                              src={proofInfo.photoUrl}
-                              alt="Bukti Pengantaran Kurir"
-                              className="w-16 h-16 md:w-20 md:h-20 rounded-[3px] object-cover border border-[#cfe5d8] hover:opacity-90 bg-white"
-                            />
+                            {failedProofUrls[proofInfo.photoUrl] ? (
+                              <div className="w-16 h-16 md:w-20 md:h-20 rounded-[4px] border border-[#cde3d5] bg-white flex items-center justify-center text-[#999]">
+                                <ImageOff className="w-5 h-5" />
+                              </div>
+                            ) : (
+                              <img
+                                src={proofInfo.photoUrl}
+                                alt="Bukti Pengantaran Kurir"
+                                onError={() =>
+                                  markProofFailed(proofInfo.photoUrl)
+                                }
+                                className="w-16 h-16 md:w-20 md:h-20 rounded-[4px] object-cover border border-[#cde3d5] hover:opacity-90 bg-white"
+                              />
+                            )}
                           </button>
                         </div>
                       )}
 
-                      <div className="px-3.5 md:px-5 py-3 md:py-3.5 border-t border-[#efefef] flex flex-col sm:flex-row justify-between sm:items-center gap-3">
-                        <div className="text-[12px] text-[#777]">
+                      <div className="bg-[#fafafa] px-3.5 md:px-5 py-3 md:py-3.5 border-t border-[#efefef] flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+                        <div className="text-[12px] text-[#757575] leading-relaxed">
                           {isRefunded ? (
                             "Sengketa selesai dengan pengembalian dana (refund) ke pembeli."
                           ) : (
@@ -1575,22 +2038,19 @@ export default function IncomingOrders() {
                           )}
                         </div>
 
-                        <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-                          <div className="flex sm:block items-baseline justify-between sm:text-right sm:mr-1">
-                            <span className="text-[12px] text-[#888] sm:block">
+                        <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 sm:gap-2.5 shrink-0">
+                          <div className="flex sm:block items-baseline justify-between sm:text-right sm:mr-1.5">
+                            <span className="text-[11.5px] text-[#757575] sm:block">
                               Total Pesanan
                             </span>
                             <span
-                              className={`text-[18px] font-semibold ${
+                              className={`text-[18px] font-bold tabular-nums leading-tight whitespace-nowrap ${
                                 isRefunded
                                   ? "text-red-600 line-through"
-                                  : "text-[#2e7d4f]"
+                                  : "text-[#1f1f1f]"
                               }`}
                             >
-                              Rp{" "}
-                              {Number(order.total_price).toLocaleString(
-                                "id-ID"
-                              )}
+                              {formatRupiah(order.total_price)}
                             </span>
                           </div>
 
@@ -1598,17 +2058,16 @@ export default function IncomingOrders() {
                             <button
                               type="button"
                               onClick={() =>
-                                setProofModal({
+                                openDeliveryProofModal(
+                                  order,
                                   invoiceCode,
-                                  photoUrl: proofInfo.photoUrl,
-                                  note: proofInfo.note,
-                                  receivedAt: proofInfo.receivedAt,
-                                  courierName: order.courier?.name || "",
-                                })
+                                  proofInfo
+                                )
                               }
                               className={secondaryBtn}
                             >
-                              Bukti Pengantaran
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>Bukti Pengantaran</span>
                             </button>
                           )}
 
@@ -1619,7 +2078,8 @@ export default function IncomingOrders() {
                                 onClick={() => openAssignCourierModal(order)}
                                 className={actionBtn}
                               >
-                                Pilih Kurir & Kirim
+                                <Truck className="w-3.5 h-3.5" />
+                                <span>Pilih Kurir & Kirim</span>
                               </button>
                             )}
 
@@ -1628,14 +2088,19 @@ export default function IncomingOrders() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleUpdateStatus(order.id, "dibayar")
+                                  openConfirmStatusModal(order, "dibayar")
                                 }
                                 disabled={updatingStatusId === order.id}
                                 className={actionBtn}
                               >
-                                {updatingStatusId === order.id
-                                  ? "Memproses..."
-                                  : "Konfirmasi Pembayaran"}
+                                {updatingStatusId === order.id ? (
+                                  <>
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    <span>Memproses...</span>
+                                  </>
+                                ) : (
+                                  "Konfirmasi Pembayaran"
+                                )}
                               </button>
                             )}
 
@@ -1645,7 +2110,8 @@ export default function IncomingOrders() {
                               onClick={() => openAssignCourierModal(order)}
                               className={actionBtn}
                             >
-                              Pilih Kurir & Kirim
+                              <Truck className="w-3.5 h-3.5" />
+                              <span>Pilih Kurir & Kirim</span>
                             </button>
                           )}
 
@@ -1656,19 +2122,29 @@ export default function IncomingOrders() {
                                 onClick={() => openAssignCourierModal(order)}
                                 className={secondaryBtn}
                               >
-                                {order.courier ? "Ganti Kurir" : "Tugaskan Kurir"}
+                                <Truck className="w-3.5 h-3.5" />
+                                <span>
+                                  {order.courier
+                                    ? "Ganti Kurir"
+                                    : "Tugaskan Kurir"}
+                                </span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleUpdateStatus(order.id, "selesai")
+                                  openConfirmStatusModal(order, "selesai")
                                 }
                                 disabled={updatingStatusId === order.id}
                                 className={actionBtn}
                               >
-                                {updatingStatusId === order.id
-                                  ? "Memproses..."
-                                  : "Selesaikan Pesanan"}
+                                {updatingStatusId === order.id ? (
+                                  <>
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    <span>Memproses...</span>
+                                  </>
+                                ) : (
+                                  "Selesaikan Pesanan"
+                                )}
                               </button>
                             </>
                           )}
@@ -1683,9 +2159,9 @@ export default function IncomingOrders() {
         </div>
       </main>
 
-      <footer className="bg-white border-t border-[#ececec] mt-6 py-4 px-4 text-center text-[12px] text-[#999]">
-        © {new Date().getFullYear()} KebunKita. Bunga dan tanaman hias langsung
-        dari kebun penjualnya.
+      <footer className="bg-white border-t border-[#e5e5e5] mt-8 py-4 px-4 text-center text-[12px] text-[#888]">
+        © {new Date().getFullYear()} KebunKita. Bunga, tanaman hias, dan bibit
+        buah langsung dari kebun penjualnya.
       </footer>
 
       <MobileBottomNav />
